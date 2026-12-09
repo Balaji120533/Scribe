@@ -53,6 +53,13 @@
 .pill-quiet { background: rgba(0,0,0,.05); color: #1d1d1f; }
 .pill-quiet:hover { background: rgba(0,0,0,.09); transform: scale(1.035); }
 
+/* Squircle: a superellipse corner where the browser supports it (Safari,
+   Chromium 139+); elsewhere a plain large radius that reads the same. */
+.squircle { border-radius: 28px; }
+@supports (corner-shape: squircle) {
+  .squircle { corner-shape: squircle; border-radius: 44px; }
+}
+
 .glass-bar {
   background: rgba(255,255,255,.72);
   -webkit-backdrop-filter: saturate(180%) blur(20px);

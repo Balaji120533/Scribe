@@ -4,6 +4,10 @@ import type { AuthorBlockData, ImportAffiliation, ImportAuthor } from './types';
 //   Arun Kumar¹, Balaji S.², and Priya Sharma³
 //   ¹Department of CSE, ABC Institute of Technology, Chennai, India
 //   Email: a@x.com, b@x.com
+// or, with plain digits and a corresponding-author line:
+//   N. R. Iyer1, Balaji S.2*, and M. Chen3
+//   1,2 School of Computing, X Institute, Chennai, India; 3 Dept. of EE, Y University, Singapore
+//   *Corresponding author: b@x.edu
 // Splits it into authors and affiliations. Every value is a slice of the
 // input — nothing is invented or reworded.
 
@@ -16,8 +20,18 @@ const SUP_CLASS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 const NAME_MARKER = new RegExp(
   `(?:[${SUP_CLASS}]+(?:\\s*,\\s*[${SUP_CLASS}]+)*|\\^\\{?\\d+(?:\\s*,\\s*\\d+)*\\}?|<sup>[^<]*</sup>|[*†‡§]+)\\s*$`,
 );
-/** Leading marker on an affiliation line: "¹", "^1", "<sup>1</sup>", "1 " or "1Department". */
-const AFF_MARKER = new RegExp(`^\\s*(?:([${SUP_CLASS}]+)|\\^\\{?(\\d+)\\}?|<sup>(\\d+)</sup>|(\\d{1,2})(?=\\s|[A-Z]))\\s*`);
+/** Plain digits glued to the end of a name: "Iyer1", "S.2", "Chen1,2". */
+const PLAIN_NAME_MARKER = /([A-Za-z.])(\d{1,2}(?:\s*,\s*\d{1,2})*)$/;
+/** Leading marker on an affiliation line: "¹", "¹,²", "^1", "<sup>1</sup>", "1 ", "1,2 " or "1Department". */
+const AFF_MARKER = new RegExp(
+  `^\\s*(?:([${SUP_CLASS}]+(?:\\s*,\\s*[${SUP_CLASS}]+)*)|\\^\\{?(\\d+(?:\\s*,\\s*\\d+)*)\\}?|<sup>([\\d,\\s]+)</sup>|(\\d{1,2}(?:\\s*,\\s*\\d{1,2})*)(?=\\s|[A-Z]))\\s*`,
+);
+/** "1,2 School …; 3 Department …": several marked affiliations on one line. */
+const AFF_SPLIT = new RegExp(
+  `\\s*;\\s*(?=[${SUP_CLASS}]|\\^|<sup>|\\d{1,2}(?:\\s*,\\s*\\d{1,2})*\\s*[A-Z])`,
+);
+/** "*Corresponding author: x@y.org" — the symbol says whose e-mail it is. */
+const SYMBOL_EMAIL = /^\s*([*†‡§]+)\s*(?:corresponding\s+authors?|e-?mails?|contact)?\s*[:\-–—]?\s*\S*@/i;
 
 const AFF_WORDS = /\b(?:department|dept\.?|school|faculty|division|university|universit[äé]|institute|institution|college|laborator(?:y|ies)|lab|cent(?:er|re)|academy|polytechnic|inc\.?|corp(?:oration)?\.?|ltd\.?|llc|gmbh|hospital|ministry|research)\b/i;
 const DEPT_WORDS = /^(?:department|dept\.?|school|faculty|division)\b/i;
@@ -56,23 +70,43 @@ function extractEmails(line: string): string[] {
   return out;
 }
 
-function parseNames(line: string): ImportAuthor[] {
+function parseNames(line: string, symbols: Map<ImportAuthor, string>): ImportAuthor[] {
   const authors: ImportAuthor[] = [];
   const pieces = line.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/);
   for (const piece of pieces) {
     let name = piece.trim();
     const keys: string[] = [];
-    let m: RegExpExecArray | null;
-    while ((m = NAME_MARKER.exec(name)) !== null && m[0].trim()) {
-      keys.unshift(...markerKeys(m[0]));
-      name = name.slice(0, m.index).trim();
+    let symbol = '';
+    // Peel markers off the end, any mix: "S.2*", "Kumar¹†", "Chen^{1,2}".
+    for (;;) {
+      const m = NAME_MARKER.exec(name);
+      if (m && m[0].trim()) {
+        const mark = m[0].trim();
+        keys.unshift(...markerKeys(mark));
+        if (/^[*†‡§]+$/.test(mark)) symbol += mark;
+        name = name.slice(0, m.index).trim();
+        continue;
+      }
+      const p = PLAIN_NAME_MARKER.exec(name);
+      if (p) {
+        keys.unshift(...markerKeys(p[2]));
+        name = name.slice(0, p.index + 1).trim();
+        continue;
+      }
+      break;
     }
     if (!name) {
       // "Kumar¹,²" splits into "Kumar¹" and "²": the lone marker belongs to the previous name.
-      if (keys.length && authors.length) authors[authors.length - 1].affiliationKeys.push(...keys);
+      const prev = authors[authors.length - 1];
+      if (prev) {
+        prev.affiliationKeys.push(...keys);
+        if (symbol) symbols.set(prev, (symbols.get(prev) ?? '') + symbol);
+      }
       continue;
     }
-    authors.push({ name, email: '', affiliationKeys: keys });
+    const author: ImportAuthor = { name, email: '', affiliationKeys: keys };
+    if (symbol) symbols.set(author, symbol);
+    authors.push(author);
   }
   return authors;
 }
@@ -112,10 +146,23 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
   const authors: ImportAuthor[] = [];
   const affiliations: ImportAffiliation[] = [];
   const emails: string[] = [];
+  const symbols = new Map<ImportAuthor, string>();
+  const symbolEmails: { symbol: string; email: string }[] = [];
+  /** "1,2 School …" → marker 2 is another name for affiliation 1. */
+  const alias: Record<string, string> = {};
 
-  for (const raw of lines) {
+  const split = lines.flatMap(l => (AFF_MARKER.test(l) && AFF_SPLIT.test(l) ? l.split(AFF_SPLIT) : [l]));
+
+  for (const raw of split) {
     const line = raw.trim();
     if (!line || /^\d{1,4}$/.test(line)) continue;
+
+    // "*Corresponding author: x@y.org"
+    const sym = SYMBOL_EMAIL.exec(line);
+    if (sym && authors.length) {
+      for (const e of extractEmails(line)) symbolEmails.push({ symbol: sym[1], email: e });
+      continue;
+    }
 
     // A line that is only e-mail addresses (plus an "Email:" label).
     const leftover = line
@@ -128,27 +175,38 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
     }
     if (authors.length && isAffiliationLine(line)) {
       const m = AFF_MARKER.exec(line);
-      const key = m ? (supToDigits(m[1] ?? '') || m[2] || m[3] || m[4]) : String(affiliations.length + 1);
+      const found = m ? markerKeys(m[1] ?? m[2] ?? m[3] ?? m[4] ?? '') : [];
+      const key = found[0] ?? String(affiliations.length + 1);
+      for (const k of found.slice(1)) alias[k] = key;
       const text = m ? line.slice(m[0].length) : line;
       // An affiliation line may end with an e-mail: "…, India (a@x.com)".
-      const found = extractEmails(text);
-      emails.push(...found);
+      const inline = extractEmails(text);
+      emails.push(...inline);
       let clean = text;
-      for (const e of found) clean = clean.split(e).join('');
+      for (const e of inline) clean = clean.split(e).join('');
       clean = clean.replace(/[\s(),;]+$/, '').replace(/\b(?:e-?mails?)\s*:?\s*$/i, '').trim();
       affiliations.push(parseAffiliation(clean, key));
       continue;
     }
-    if (!affiliations.length) authors.push(...parseNames(line));
+    if (!affiliations.length) authors.push(...parseNames(line, symbols));
   }
 
-  // E-mails are matched to authors in order.
-  emails.forEach((e, i) => { if (authors[i]) authors[i].email = e; });
+  // E-mails flagged with a symbol go to the author carrying that symbol; the
+  // rest are matched, in order, to the authors still without one.
+  for (const { symbol, email } of symbolEmails) {
+    const owner = authors.find(a => !a.email && (symbols.get(a) ?? '').includes(symbol));
+    if (owner) owner.email = email;
+    else emails.push(email);
+  }
+  const noEmail = authors.filter(a => !a.email);
+  emails.forEach((e, i) => { if (noEmail[i]) noEmail[i].email = e; });
 
   // Authors without a marker: one affiliation for everyone, or one each in order.
   const keys = new Set(affiliations.map(a => a.key));
   authors.forEach((a, i) => {
-    a.affiliationKeys = a.affiliationKeys.filter(k => keys.has(k));
+    a.affiliationKeys = a.affiliationKeys
+      .map(k => alias[k] ?? k)
+      .filter((k, j, all) => keys.has(k) && all.indexOf(k) === j);
     if (a.affiliationKeys.length || !affiliations.length) return;
     const aff = affiliations.length === authors.length ? affiliations[i] : affiliations[0];
     a.affiliationKeys = [aff.key];

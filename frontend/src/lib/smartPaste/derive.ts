@@ -1,5 +1,6 @@
 import { plain, plainReference } from './markdown';
 import { RE, isBulletLine, isListLine, isRowLine, isTableCaption } from './patterns';
+import { linearToLatex, looksLikeLatex } from './linearMath';
 import { parseAuthorBlock } from './parseAuthors';
 import { parseReference, stripReferenceLabel } from './parseReference';
 import type { ImportBlock, ImportBlockType } from './types';
@@ -67,7 +68,7 @@ export function parseTableRows(lines: string[]): { rows: string[][]; consistent:
 function stripMathDelimiters(raw: string): string {
   let s = raw.trim();
   // Trailing equation number after the closing delimiter: "$$ … $$ (3)"
-  s = s.replace(/\s*\(\d{1,3}\)\s*$/, '');
+  s = s.replace(/\s*\(\d{1,3}[a-z]?\)\s*$/, '');
   // An equation number written inside: "\tag{3}" (the engine numbers equations).
   s = s.replace(/\s*\\tag\*?\{[^}]*\}\s*/g, ' ');
   const env = s.match(/^\\begin\{(equation|align|gather)\*?\}([\s\S]*?)\\end\{\1\*?\}$/);
@@ -143,7 +144,10 @@ export function deriveFields(
       return deriveList(lines, opts.listStyle);
 
     case 'equation': {
-      const latex = stripMathDelimiters(raw);
+      const stripped = stripMathDelimiters(raw);
+      // No $…$ / \[…\] delimiters and no LaTeX commands: plain-text math.
+      const delimited = /^\s*(\$|\\\[|\\begin\{)/.test(raw);
+      const latex = !delimited && !looksLikeLatex(stripped) ? linearToLatex(stripped) : stripped;
       return { text: latex, latex };
     }
 

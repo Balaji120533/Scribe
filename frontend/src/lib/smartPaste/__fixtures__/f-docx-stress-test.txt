@@ -1,0 +1,104 @@
+ADAPTIVE EDGE INTELLIGENCE FOR ENERGY-AWARE SMART BUILDINGS:
+A MULTI-OBJECTIVE, CONTEXT-SENSITIVE FRAMEWORK
+
+N. R. Iyer1, Balaji S.2*, and M. Chen3
+
+1,2 School of Computing, Northshore Institute of Technology, Chennai, India; 3 Department of Electrical Engineering, Eastlake University, Singapore
+*Corresponding author: balaji.test@example.edu
+
+ABSTRACT — Smart buildings increasingly combine heterogeneous sensors, edge gateways, cloud services, and automated control. Yet, energy optimization is complicated by delayed telemetry, missing observations, device heterogeneity, and competing comfort constraints. This paper presents a context-sensitive edge intelligence framework that jointly estimates short-horizon demand and selects control actions under uncertainty. Unlike cloud-only approaches, the proposed architecture performs feature extraction and preliminary inference at the gateway, while model calibration and fleet-level analysis remain in the cloud. A reproducible evaluation protocol is described using a synthetic, multi-zone building dataset. The illustrative results indicate that a constrained policy can reduce simulated energy use without violating the specified comfort envelope. The numerical values in this test document are synthetic and are included solely to exercise document parsing and formatting.
+
+Index Terms— edge computing; smart buildings; demand forecasting; multi-objective optimization; missing data; Internet of Things (IoT).
+
+I. INTRODUCTION
+
+Buildings account for a substantial share of electricity demand, while occupancy and weather conditions vary at time scales that are difficult to capture using fixed schedules. A controller that minimizes energy alone may create unacceptable thermal conditions; conversely, a comfort-only controller can waste energy. The design problem is therefore not simply prediction, but prediction coupled to constrained decision-making [1], [2].
+
+Three practical complications motivate this work: (i) sensor packets may arrive late or out of order; (ii) low-cost sensors can exhibit drift; and (iii) communication links may be unavailable for short intervals. A robust system should continue operating locally and reconcile state when connectivity returns. The contributions are: (a) a two-tier edge/cloud architecture; (b) a confidence-aware forecasting procedure; and (c) a constrained control objective that explicitly represents comfort and communication cost.
+
+II. RELATED WORK
+
+Prior studies have examined building-level forecasting, edge analytics, and model-predictive control. Reference [1] discusses data-driven load estimation, whereas [2] considers occupancy-aware automation. Edge deployment introduces resource constraints not usually represented in centralized formulations [3]. The present test manuscript intentionally mixes citation styles [4] and [2, 5] so that a formatter can be checked for normalization.
+
+III. SYSTEM MODEL AND PROPOSED METHOD
+
+A. Architecture
+
+Let the building contain Z zones and S sensing devices. At time t, the gateway receives a vector x_t = [T_t, H_t, O_t, P_t, C_t]^T, where T is temperature, H is relative humidity, O is occupancy, P is measured power, and C is a communication-quality indicator. The gateway validates timestamps, removes duplicate packets, and marks unavailable readings rather than silently replacing them with zero.
+
+Fig. 1 (architecture overview): Zone sensors -> edge gateway -> local inference/control; edge gateway <-> cloud model registry; cloud analytics -> periodic model update -> edge gateway. [FIGURE OMITTED IN SOURCE: insert a vector architecture diagram here.]
+
+B. Missing-data handling
+
+For a scalar sensor stream s_t, define the availability mask m_t in {0,1}. A short gap may be interpolated only when its duration is below τ_g; otherwise, the estimator uses the last valid state together with an uncertainty penalty. This distinction is important: an absent measurement is not equivalent to a physical measurement of zero.
+
+C. Forecasting and control objective
+
+The one-step demand estimate is represented by the parameterized function P̂_(t+1) = f_θ(x_(t-k+1), …, x_t). The model is trained to minimize a weighted prediction loss, with larger penalties assigned to peak-period errors.
+
+Equation (1), as supplied by the author (linearized text):
+
+L_pred(θ) = (1/N) Σ_(i=1)^N w_i · |P_i − P̂_i|  +  λ ||θ||₂²                 (1)
+
+The control action u_t is selected from a finite feasible set U. The objective combines energy, comfort deviation, and switching cost:
+
+J(u) = α E(u) + β max(0, |T_in(u) − T_ref| − δ)^2 + γ ||u_t − u_(t−1)||₁       (2)
+
+subject to:  u_t ∈ U;  T_min ≤ T_in,t ≤ T_max;  and  B_t ≥ B_min. Here B_t denotes the gateway's remaining communication/compute budget. The coefficients α, β, and γ are non-negative and need not sum to one.
+
+IV. EXPERIMENTAL DESIGN
+
+A synthetic dataset was generated for four zones over 30 days at 15-minute intervals. The split is chronological (60% training, 20% validation, 20% test) to avoid leakage. The test set contains two injected sensor outages and one gradual temperature-sensor drift event. All results below are illustrative placeholders, not measurements from a deployed building.
+
+TABLE I. DATASET AND SIMULATION SETTINGS
+Parameter	Value	Comment
+Number of zones	4	Classrooms and labs
+Sampling interval	15 min	Uniform nominal interval
+Observation window	30 days	Synthetic traces
+Gap threshold, τ_g	2 samples	Longer gaps flagged
+Comfort band	22–26 °C	Illustrative constraint
+Gateway memory	256 MB	Budget assumption
+
+V. RESULTS
+
+Table II compares three configurations. The baseline uses a fixed schedule; the cloud model uses centralized inference; and the proposed method performs local inference with constrained control. A dash indicates that the metric is not applicable, not a value of zero.
+
+TABLE II. ILLUSTRATIVE PERFORMANCE (SYNTHETIC DATA)
+Configuration	Energy (kWh/day)	MAE (kW)	Comfort violations
+Fixed schedule	418.6	—	11
+Cloud inference	392.4	8.7	6
+Proposed edge method	371.9	7.9	2
+
+The relative energy reduction with respect to the fixed schedule is computed as R_E = [(E_base − E_method) / E_base] × 100%. For the proposed configuration, R_E = [(418.6 − 371.9) / 418.6] × 100% ≈ 11.17%. This percentage should be recalculated by the receiving system if values are modified.
+
+Ablation note: when the missing-data confidence term is disabled, the synthetic test produces a higher prediction error during the injected outage. When switching cost is removed, the controller changes state more frequently. These qualitative observations are included to test paragraph handling and should not be interpreted as statistically validated findings.
+
+VI. DISCUSSION
+
+The results illustrate a trade-off between energy reduction, comfort, and local resource use. A deployment would require hardware-in-the-loop validation, privacy review, cybersecurity assessment, and sensitivity analysis across seasons. The proposed framework does not assume that all buildings share the same thermal dynamics; zone-specific calibration remains necessary.
+
+Limitations—The dataset is synthetic; the number of zones is small; and the assumed comfort band is not a universal standard. Further, the controller's behavior under prolonged network partition has not been evaluated. These limitations must remain explicit in any generated paper.
+
+VII. CONCLUSION
+
+This paper described a context-sensitive edge intelligence framework for energy-aware smart buildings. The method combines local data validation, confidence-aware forecasting, and constrained control. The synthetic evaluation provides a repeatable test case for examining formatting and document conversion. Future work will evaluate the approach using measured building data and resource-constrained edge hardware.
+
+ACKNOWLEDGMENT
+
+The authors thank the campus facilities team for discussions about building telemetry. (Acknowledgment text is illustrative.)
+
+REFERENCES
+
+[1] A. Author and B. Researcher, “Short-horizon electricity demand forecasting for commercial buildings,” IEEE Transactions on Smart Grid, vol. 12, no. 3, pp. 2100–2111, May 2021.
+
+[2] C. Example, D. Sample, and E. Writer, “Occupancy-aware control in connected buildings,” in Proc. IEEE International Conference on Smart Computing, 2022, pp. 55–62.
+
+[3] F. Placeholder et al., “Edge analytics for resource-constrained Internet of Things deployments,” IEEE Internet of Things Journal, vol. 9, no. 8, pp. 6001–6013, 2022.
+
+[4] G. Demo, “A survey of predictive control methods for building energy systems,” Journal of Building Informatics, vol. 5, no. 2, pp. 44–59, 2020.
+
+[5] H. Test and I. Fixture, “Reliable sensing under intermittent connectivity,” IEEE Sensors Letters, vol. 7, no. 1, pp. 1–4, Jan. 2023.
+
+AUTHOR NOTES / REMOVE BEFORE SUBMISSION
+
+TODO: replace synthetic results; verify all references; insert Fig. 1; check whether the title should use sentence case; confirm corresponding-author marker; ensure equation symbols survive conversion. This note is intentionally included as a parsing challenge and should not appear in a clean final paper.

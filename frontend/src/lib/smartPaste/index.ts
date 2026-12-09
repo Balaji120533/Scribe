@@ -18,4 +18,6 @@ export type { ImportSummary } from './toForm';
 export { retypeBlock, mergeTarget, mergeWithPrevious, splitBlock } from './edit';
 export { parseReference } from './parseReference';
 export { convertCitations } from './citations';
+export { readDraftFile, FileReadError, ACCEPTED_FILES, MAX_FILE_BYTES } from './readFile';
+export type { ReadResult } from './readFile';
 export * from './types';

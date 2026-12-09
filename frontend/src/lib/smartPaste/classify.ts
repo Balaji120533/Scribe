@@ -1,6 +1,7 @@
 import { uid } from '@/types/paper-form';
 import { deriveFields, parseTableRows, rawLines } from './derive';
 import { isPlaceholderNote, mdHeadingLevel, plain } from './markdown';
+import { isLinearEquation } from './linearMath';
 import {
   RE, isAllCapsHeading, isBulletLine, isKnownHeading, isNumberedLine, isRowLine,
   isStartMarkerLine, isTableCaption, isTitleCaseHeading,
@@ -20,6 +21,9 @@ export function makeBlock(
 }
 
 const NL = '\n';
+
+/** A bracketed placeholder note ending a caption (the space before it stays in the caption's raw). */
+const TRAILING_NOTE = /\[\s*(?:figure|fig\.?|image|insert|placeholder|diagram)\b[^\]]*\]\s*$/i;
 
 const PRE_HEADING_REASON = "Text before the first heading — will go into an 'Introduction' section";
 
@@ -93,6 +97,9 @@ export function classify(input: Segment[]): ImportBlock[] {
       return push('reference', parsed.ok ? 'high' : 'low', parsed.reason);
     }
     if (seg.kind === 'math') return push('equation', 'high', 'Matched display-math delimiters');
+    if (seg.kind === 'afterRefs') {
+      return push('ignore', 'low', 'Text after the reference list — left out of the paper; change its type to keep it');
+    }
 
     // Patterns are tested on the line with Markdown markup removed.
     const first = plain(seg.lines[0]);
@@ -148,8 +155,24 @@ export function classify(input: Segment[]): ImportBlock[] {
       return push('equation', 'high', 'Line wrapped in $…$');
     }
 
+    // 7b: an equation typed as plain text ("L(θ) = Σ_(i=1)^N …   (1)").
+    // Converted to LaTeX symbol for symbol, but always flagged for review.
+    if (single && isLinearEquation(seg.lines[0])) {
+      return push('equation', 'low', 'Equation typed as plain text — converted to LaTeX; check it renders as intended');
+    }
+
     // 8: figure caption
-    if (RE.figure.test(first)) return push('figure', 'high', "Matched 'Fig. n:' caption");
+    if (RE.figure.test(first)) {
+      // A placeholder note at the end of the caption ("… [FIGURE OMITTED: insert
+      // the diagram here.]") is split off and ignored, not printed in the caption.
+      const note = TRAILING_NOTE.exec(raw);
+      if (note && note.index > 0 && raw.slice(0, note.index).trim() && !RE.figure.test(note[0])) {
+        blocks.push(makeBlock('figure', raw.slice(0, note.index), 'high', "Matched 'Fig. n:' caption"));
+        blocks.push(makeBlock('ignore', raw.slice(note.index), 'low', 'Placeholder note — upload the image in the Figure block instead'));
+        return;
+      }
+      return push('figure', 'high', "Matched 'Fig. n:' caption");
+    }
 
     // 9: table caption, optionally followed by pipe/tab rows
     if (isTableCaption(first)) {

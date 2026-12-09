@@ -14,7 +14,9 @@ export const RE = {
   keywords: /^\s*(?:index\s+terms|key\s*words?)\b\s*(?:[—–:.\-]\s*|$)/i,
   /** "Fig. 1: …", "Figure 2. …" — a separator after the number is required,
    *  so prose like "Fig. 1 shows …" is not a caption. */
-  figure: /^\s*(?:figure|fig\.?)\s*\d+\s*[.:—–\-]\s*/i,
+  // "Fig. 1:" / "Figure 2." — or "Fig. 1 (overview):", where only "Fig. 1 "
+  // is stripped so the parenthetical stays in the caption.
+  figure: /^\s*(?:figure|fig\.?)\s*\d+(?:\s*[.:—–\-]\s*|\s*(?=\([^)]{1,80}\)\s*[.:—–\-]))/i,
   /** "Table I", "TABLE 2: …"; group 2 is the optional separator. */
   tableCaption: /^\s*table\s+([IVXLC]+|\d+)\b\s*([.:—–\-]?)\s*/i,
 

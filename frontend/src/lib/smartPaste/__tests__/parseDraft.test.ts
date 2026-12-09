@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { linearToLatex } from '../linearMath';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDraft } from '../index';
@@ -63,6 +64,9 @@ describe('parseDraft — no-rewrite invariant', () => {
           for (const f of b.authorData?.affiliations ?? []) {
             for (const v of [f.department, f.institution, f.city, f.country]) expect(raw).toContain(unmark(v));
           }
+        } else if (b.type === 'equation' && !/^\s*(\$|\\\[|\\begin\{)/.test(b.raw)) {
+          // Rule (g): plain-text math → LaTeX, symbol for symbol and nothing else.
+          expect(b.latex).toBe(linearToLatex(b.raw.trim().replace(/\s*\(\d{1,3}[a-z]?\)\s*$/, '')));
         } else {
           expect(raw).toContain(unmark(b.text));
         }
@@ -352,5 +356,75 @@ describe('parseDraft — small inputs', () => {
   it('does not treat prose starting with "Table 2 shows" or "Fig. 1 shows" as captions', () => {
     const blocks = parseDraft('I. RESULTS\n\nTable 2 shows the results.\n\nFig. 1 shows the setup.');
     expect(types(blocks)).toEqual(['heading', 'paragraph', 'paragraph']);
+  });
+});
+
+describe('parseDraft — fixture (f) Word stress test (plain-text maths, caps title)', () => {
+  const blocks = parseDraft(load('f-docx-stress-test.txt'));
+  const of = (t: string) => blocks.filter(b => b.type === t);
+
+  it('keeps the two-line ALL-CAPS title together', () => {
+    expect(of('title').map(b => b.text)).toEqual([
+      'ADAPTIVE EDGE INTELLIGENCE FOR ENERGY-AWARE SMART BUILDINGS: A MULTI-OBJECTIVE, CONTEXT-SENSITIVE FRAMEWORK',
+    ]);
+  });
+
+  it('reads plain-digit markers, a "1,2" affiliation list and the corresponding-author e-mail', () => {
+    const data = of('authors')[0].authorData!;
+    expect(data.authors).toEqual([
+      { name: 'N. R. Iyer', email: '', affiliationKeys: ['1'] },
+      { name: 'Balaji S.', email: 'balaji.test@example.edu', affiliationKeys: ['1'] },
+      { name: 'M. Chen', email: '', affiliationKeys: ['3'] },
+    ]);
+    expect(data.affiliations).toEqual([
+      { key: '1', department: 'School of Computing', institution: 'Northshore Institute of Technology', city: 'Chennai', country: 'India' },
+      { key: '3', department: 'Department of Electrical Engineering', institution: 'Eastlake University', city: '', country: 'Singapore' },
+    ]);
+  });
+
+  it('detects "Fig. 1 (label):" and splits off the trailing placeholder note', () => {
+    const fig = of('figure');
+    expect(fig).toHaveLength(1);
+    expect(fig[0].caption).toMatch(/^\(architecture overview\): Zone sensors/);
+    expect(fig[0].caption).not.toContain('FIGURE OMITTED');
+    const note = blocks[blocks.indexOf(fig[0]) + 1];
+    expect(note.type).toBe('ignore');
+    expect(note.text).toMatch(/^\[FIGURE OMITTED IN SOURCE/);
+  });
+
+  it('flags both plain-text equations for review', () => {
+    expect(of('equation').map(b => b.confidence)).toEqual(['low', 'low']);
+  });
+
+  it('keeps author notes after the reference list out of reference [5]', () => {
+    const refs = of('reference');
+    expect(refs).toHaveLength(5);
+    expect(refs[4].raw).not.toContain('AUTHOR NOTES');
+    const tail = blocks.slice(blocks.indexOf(refs[4]) + 1);
+    expect(tail.map(b => [b.type, b.confidence])).toEqual([['ignore', 'low'], ['ignore', 'low']]);
+    expect(tail[0].text).toBe('AUTHOR NOTES / REMOVE BEFORE SUBMISSION');
+  });
+
+  it('finds every section and both tables', () => {
+    expect(of('heading').map(b => b.text)).toEqual([
+      'INTRODUCTION', 'RELATED WORK', 'SYSTEM MODEL AND PROPOSED METHOD', 'EXPERIMENTAL DESIGN',
+      'RESULTS', 'DISCUSSION', 'CONCLUSION', 'ACKNOWLEDGMENT',
+    ]);
+    expect(of('table').map(b => b.rows?.length)).toEqual([7, 4]);
+  });
+});
+
+describe('parseDraft — small cases for the stress-test fixes', () => {
+  it('a single ALL-CAPS heading at the top is still split from the text below it', () => {
+    const blocks = parseDraft('INTRODUCTION\nSome text follows here without a blank line.');
+    expect(blocks[0].text).toBe('INTRODUCTION');
+  });
+  it('prose like "Fig. 2 (left) shows the result" is not a caption', () => {
+    const blocks = parseDraft('I. RESULTS\n\nFig. 2 (left) shows the result of the experiment in detail.');
+    expect(blocks.some(b => b.type === 'figure')).toBe(false);
+  });
+  it('an unlabeled reference list is unchanged (blank lines still separate entries)', () => {
+    const refs = parseDraft('REFERENCES\n\nA. B, "One," J, 2020.\n\nC. D, "Two," J, 2021.').filter(b => b.type === 'reference');
+    expect(refs).toHaveLength(2);
   });
 });

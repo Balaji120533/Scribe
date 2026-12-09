@@ -1,7 +1,15 @@
-import { plain } from './markdown';
+import { mdHeadingLevel, plain } from './markdown';
 import {
-  RE, isListLine, isRowLine, isStandaloneHeadingLine, isStartMarkerLine, isTableCaption,
+  RE, isAllCapsHeading, isKnownHeading, isListLine, isRowLine, isStandaloneHeadingLine,
+  isStartMarkerLine, isTableCaption,
 } from './patterns';
+
+/** A line that counts as a heading only because it is written in capitals. */
+function isCapsOnlyLine(line: string): boolean {
+  const t = plain(line).trim();
+  return !mdHeadingLevel(line) && isAllCapsHeading(t) && !isKnownHeading(t)
+    && !RE.romanHeading.test(t) && !RE.arabicHeading.test(t) && !RE.sub2alpha.test(t);
+}
 
 /**
  * body        ordinary text, classified later
@@ -9,8 +17,9 @@ import {
  * refsHeading the "References" heading line
  * reference   one entry of the reference list
  * noise       a page number or running header/footer line
+ * afterRefs   text after a numbered reference list (author notes, TODOs)
  */
-export type SegmentKind = 'body' | 'math' | 'refsHeading' | 'reference' | 'noise';
+export type SegmentKind = 'body' | 'math' | 'refsHeading' | 'reference' | 'noise' | 'afterRefs';
 
 export interface Segment {
   lines: string[];
@@ -99,6 +108,13 @@ export function segment(text: string): Segment[] {
       continue;
     }
     if (isStandaloneHeadingLine(line, lines[i - 1], lines[i + 1])) {
+      // An ALL-CAPS title wrapped over several lines at the very top of the
+      // document stays one segment (only for lines that are "headings"
+      // solely because they are in capitals).
+      if (segs.length === 0 && isCapsOnlyLine(line) && (cur === null || cur.every(isCapsOnlyLine))) {
+        (cur ??= []).push(line);
+        continue;
+      }
       flush();
       segs.push({ lines: [line], kind: 'body' });
       continue;
@@ -141,22 +157,34 @@ function segmentReferences(lines: string[], isNoise: (l: string) => boolean): Se
   const out: Segment[] = [];
   const labeled = lines.some(l => RE.referenceLabel.test(plain(l)));
   let cur: string[] | null = null;
+  // In a numbered list, an unnumbered paragraph after a blank line is not part
+  // of the last reference: from there on the text is kept apart (afterRefs).
+  let tail = false;
+  let afterBlank = false;
   const flush = () => {
-    if (cur && cur.length) out.push({ lines: cur, kind: 'reference' });
+    if (cur && cur.length) out.push({ lines: cur, kind: tail ? 'afterRefs' : 'reference' });
     cur = null;
   };
 
   for (const line of lines) {
     if (line.trim() === '') {
-      if (!labeled) flush();
+      if (!labeled || tail) flush();
+      afterBlank = true;
       continue;
+    }
+    const blankBefore = afterBlank;
+    afterBlank = false;
+    if (labeled && !tail && blankBefore && !RE.referenceLabel.test(plain(line))
+      && out.some(s => s.kind === 'reference')) {
+      flush();
+      tail = true;
     }
     if (isNoise(line)) {
       flush();
       out.push({ lines: [line], kind: 'noise' });
       continue;
     }
-    if (labeled && RE.referenceLabel.test(plain(line))) {
+    if (labeled && !tail && RE.referenceLabel.test(plain(line))) {
       flush();
       cur = [line];
       continue;

@@ -13,6 +13,14 @@ interface Props {
   form: PaperForm;
   onApply: (next: PaperForm, summary: ImportSummary) => void;
   onClose: () => void;
+  /** Back to the "Paste text / From device" chooser. */
+  onBack?: () => void;
+  /** Text read from a file: the panel opens on the review step with it. */
+  initialText?: string;
+  /** File name shown in the header when the draft came from a file. */
+  sourceName?: string;
+  /** Things in the file that could not be carried over. */
+  notes?: string[];
 }
 
 type Step = 'paste' | 'review';
@@ -24,11 +32,12 @@ const EASE = [0.22, 1, 0.36, 1] as const;
  * form in one update. The draft text lives only in this component's state
  * and is never persisted.
  */
-export default function ImportDraftPanel({ form, onApply, onClose }: Props) {
+export default function ImportDraftPanel({ form, onApply, onClose, onBack, initialText, sourceName, notes }: Props) {
   const formIsEmpty = isFormEmpty(form);
-  const [step, setStep] = useState<Step>('paste');
-  const [text, setText] = useState('');
-  const [blocks, setBlocks] = useState<ImportBlock[]>([]);
+  const fromFile = initialText !== undefined && initialText.trim().length > 0 && initialText.length <= MAX_DRAFT_CHARS;
+  const [step, setStep] = useState<Step>(fromFile ? 'review' : 'paste');
+  const [text, setText] = useState(initialText ?? '');
+  const [blocks, setBlocks] = useState<ImportBlock[]>(() => (fromFile ? parseDraft(initialText as string) : []));
   const [mode, setMode] = useState<ImportMode>(formIsEmpty ? 'replace' : 'append');
   const [confirmReplace, setConfirmReplace] = useState(false);
 
@@ -68,7 +77,10 @@ export default function ImportDraftPanel({ form, onApply, onClose }: Props) {
     >
       {/* Header */}
       <div className="glass-bar flex items-center gap-2 px-4 h-12 flex-shrink-0">
-        <span className="flex-1 text-sm font-semibold text-[#1d1d1f]">Import draft</span>
+        <span className="flex-1 min-w-0 text-sm font-semibold text-[#1d1d1f] truncate">
+          Import draft
+          {sourceName && <span className="ml-2 font-normal text-gray-400">· {sourceName}</span>}
+        </span>
         <span className="text-[11px] text-gray-400">
           Step {step === 'paste' ? 1 : 2} of 2 · {step === 'paste' ? 'Paste' : 'Review'}
         </span>
@@ -81,6 +93,12 @@ export default function ImportDraftPanel({ form, onApply, onClose }: Props) {
           ✕
         </button>
       </div>
+
+      {notes && notes.length > 0 && (
+        <div className="flex-shrink-0 mx-4 mt-3 text-[11.5px] leading-snug text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-0.5">
+          {notes.map(n => <p key={n}>{n}</p>)}
+        </div>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         {step === 'paste' ? (
@@ -160,6 +178,11 @@ export default function ImportDraftPanel({ form, onApply, onClose }: Props) {
         <div className="flex items-center gap-2">
           {step === 'review' && (
             <button type="button" onClick={() => setStep('paste')} className="pill pill-quiet px-4 py-1.5 text-[12.5px]">
+              Back
+            </button>
+          )}
+          {step === 'paste' && onBack && (
+            <button type="button" onClick={onBack} className="pill pill-quiet px-4 py-1.5 text-[12.5px]">
               Back
             </button>
           )}

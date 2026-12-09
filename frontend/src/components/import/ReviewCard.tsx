@@ -43,6 +43,12 @@ function Body({ block, expanded }: { block: ImportBlock; expanded: boolean }) {
       return (
         <div className="overflow-x-auto py-1">
           <MathBlock latex={block.latex ?? block.text} style={{ fontSize: 13 }} />
+          {/* Plain-text math was converted to LaTeX — show the source to compare. */}
+          {!/^\s*(\$|\\\[|\\begin\{)/.test(block.raw) && (
+            <p className="mt-1.5 text-[10.5px] text-gray-400 font-mono whitespace-pre-wrap break-words">
+              <span className="font-sans text-gray-400">Original: </span>{block.raw.trim()}
+            </p>
+          )}
         </div>
       );
 

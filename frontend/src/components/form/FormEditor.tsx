@@ -7,8 +7,10 @@ import { useSession, signOut } from 'next-auth/react';
 import type { PaperForm } from '@/types/paper-form';
 import type { SaveStatus, SavedProject } from '@/hooks/useProject';
 import { isFormEmpty } from '@/lib/smartPaste';
-import type { ImportSummary } from '@/lib/smartPaste';
+import type { ImportSummary, ReadResult } from '@/lib/smartPaste';
 import ImportDraftPanel from '@/components/import/ImportDraftPanel';
+import ImportStart from '@/components/import/ImportStart';
+import type { StartStage } from '@/components/import/ImportStart';
 import type { JumpTarget } from '@/components/editor/EditorShell';
 import PaperInfoForm from './PaperInfoForm';
 import AuthorForm from './AuthorForm';
@@ -21,7 +23,8 @@ interface Props {
   savedProjects: SavedProject[];
   onChange: (patch: Partial<PaperForm>) => void;
   onUploadImage: (file: File) => Promise<{ ref: string; filename: string }>;
-  onNewProject: () => void;
+  /** Creates a blank paper; rejects if the gateway can't be reached. */
+  onNewProject: () => Promise<unknown> | void;
   onLoadProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
   /** Smart Paste apply — the shell applies the form and offers Undo. */
@@ -101,7 +104,14 @@ export default function FormEditor({
 }: Props) {
   const [tab, setTab] = useState<Tab>('info');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  // Import flow: the squircle chooser ('tile' → 'choose'), then the panel
+  // ('panel') for pasted or file text. null = closed; the user writes directly.
+  const [flow, setFlow] = useState<
+    | null
+    | { stage: StartStage }
+    | { stage: 'panel'; text?: string; sourceName?: string; notes?: string[] }
+  >(null);
+  const importOpen = flow !== null;
   const scrollRef = useRef<HTMLDivElement>(null);
   const formEmpty = isFormEmpty(form);
 
@@ -141,9 +151,35 @@ export default function FormEditor({
 
   const handleImport = (next: PaperForm, summary: ImportSummary) => {
     onImport(next, summary);
-    setImportOpen(false);
+    setFlow(null);
     setTab('content');
   };
+
+  // A brand-new visitor (no saved papers, nothing written) is creating their
+  // first paper, so offer the import chooser straight away. Evaluated once.
+  const offeredFirst = useRef(false);
+  useEffect(() => {
+    if (offeredFirst.current) return;
+    offeredFirst.current = true;
+    if (formEmpty && savedProjects.length === 0) setFlow({ stage: 'tile' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // "+ New Paper": create the blank paper, then offer to import a draft. If
+  // the paper could not be created the shell already shows why — no chooser.
+  const startNewPaper = async () => {
+    setSidebarOpen(false);
+    try {
+      await onNewProject();
+    } catch {
+      return;
+    }
+    setTab('info');
+    setFlow({ stage: 'tile' });
+  };
+
+  const handleFileRead = (result: ReadResult, fileName: string) =>
+    setFlow({ stage: 'panel', text: result.text, sourceName: fileName, notes: result.notes });
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   // Id of the paper awaiting delete confirmation — deleting is irreversible
   // (the form lives only in localStorage), so the ✕ arms a confirm step
@@ -175,8 +211,8 @@ export default function FormEditor({
           {saveText}
         </span>
         <button
-          onClick={() => setImportOpen(true)}
-          title="Paste a draft and detect its structure"
+          onClick={() => setFlow({ stage: 'choose' })}
+          title="Import a draft by pasting it or choosing a file"
           className="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[#0071e3] bg-[#0071e3]/10 hover:bg-[#0071e3]/15 transition-colors"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -214,12 +250,12 @@ export default function FormEditor({
         {tab === 'content' && formEmpty && (
           <button
             type="button"
-            onClick={() => setImportOpen(true)}
+            onClick={() => setFlow({ stage: 'choose' })}
             className="w-full mb-4 text-left rounded-xl border border-[#0071e3]/20 bg-[#0071e3]/[0.04] hover:bg-[#0071e3]/[0.07] px-4 py-3 transition-colors"
           >
             <p className="text-sm font-semibold text-[#1d1d1f]">Already have a draft?</p>
             <p className="text-[12px] text-gray-500 mt-0.5 leading-snug">
-              Paste it and Smart Paste fills in the sections, figures, tables and references for you to review.{' '}
+              Paste it or pick a file and Smart Paste fills in the sections, figures, tables and references for you to review.{' '}
               <span className="text-[#0071e3] font-medium">Import draft →</span>
             </p>
           </button>
@@ -241,7 +277,7 @@ export default function FormEditor({
       {/* Footer */}
       <div className="flex-shrink-0 px-4 py-2 border-t border-gray-100 flex items-center justify-between">
         <button
-          onClick={onNewProject}
+          onClick={() => void startNewPaper()}
           className="text-[11px] text-gray-400 hover:text-gray-600 transition-colors"
         >
           + New Paper
@@ -251,13 +287,28 @@ export default function FormEditor({
         </span>
       </div>
 
-      {/* Smart Paste — slides over this pane only, never over the preview */}
+      {/* Import — covers this pane only, never the preview. Cancelling just
+          closes it and leaves the blank paper to write into. */}
       <AnimatePresence>
-        {importOpen && (
+        {flow && flow.stage !== 'panel' && (
+          <ImportStart
+            key="start"
+            initialStage={flow.stage}
+            onPaste={() => setFlow({ stage: 'panel' })}
+            onFile={handleFileRead}
+            onCancel={() => setFlow(null)}
+          />
+        )}
+        {flow && flow.stage === 'panel' && (
           <ImportDraftPanel
+            key="panel"
             form={form}
             onApply={handleImport}
-            onClose={() => setImportOpen(false)}
+            onClose={() => setFlow(null)}
+            onBack={() => setFlow({ stage: 'choose' })}
+            initialText={flow.text}
+            sourceName={flow.sourceName}
+            notes={flow.notes}
           />
         )}
       </AnimatePresence>
@@ -339,7 +390,7 @@ export default function FormEditor({
             </div>
             <div className="flex-shrink-0 p-3 border-t border-gray-100 space-y-2">
               <button
-                onClick={() => { onNewProject(); setSidebarOpen(false); }}
+                onClick={() => void startNewPaper()}
                 className="pill pill-primary w-full py-2.5 text-sm"
               >
                 + New Paper

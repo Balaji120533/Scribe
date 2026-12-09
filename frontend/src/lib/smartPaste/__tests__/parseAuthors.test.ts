@@ -47,3 +47,26 @@ describe('parseAuthorBlock', () => {
     expect(parseAuthorBlock([])).toEqual({ authors: [], affiliations: [] });
   });
 });
+
+describe('parseAuthorBlock — plain digits and corresponding author', () => {
+  it('reads "Name1", "Name2*", a ";"-separated affiliation line and a "*Corresponding author" e-mail', () => {
+    const d = parseAuthorBlock([
+      'A. One1, B. Two2*, and C. Three3',
+      '1,2 School of Computing, X Institute of Technology, Chennai, India; 3 Department of Physics, Y University, Japan',
+      '*Corresponding author: two@x.edu',
+    ]);
+    expect(d.authors.map(a => [a.name, a.email, a.affiliationKeys])).toEqual([
+      ['A. One', '', ['1']],
+      ['B. Two', 'two@x.edu', ['1']],
+      ['C. Three', '', ['3']],
+    ]);
+    expect(d.affiliations.map(a => [a.key, a.institution, a.country])).toEqual([
+      ['1', 'X Institute of Technology', 'India'],
+      ['3', 'Y University', 'Japan'],
+    ]);
+  });
+  it('does not treat digits inside a name line as markers when separated by a space', () => {
+    const d = parseAuthorBlock(['Unit 7 Team', 'X University, India']);
+    expect(d.authors.map(a => a.name)).toEqual(['Unit 7 Team']);
+  });
+});
