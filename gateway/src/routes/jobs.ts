@@ -49,12 +49,16 @@ export async function jobRoutes(server: FastifyInstance) {
   });
 
   // ── GET /jobs/:id/artifacts/:filename ─────────────────────────────────────
-  // Redirect to the engine so the browser streams the file directly.
-  server.get<{ Params: { id: string; filename: string } }>(
+  // Redirect to the engine so the browser streams the file directly. The
+  // optional ?name= (the paper title) is the file name the browser saves as;
+  // the engine sets the Content-Disposition header, so it must be passed on.
+  server.get<{ Params: { id: string; filename: string }; Querystring: { name?: string } }>(
     '/jobs/:id/artifacts/:filename',
     async (req, reply) => {
+      const name = typeof req.query.name === 'string' ? req.query.name : '';
+      const qs = name ? `?name=${encodeURIComponent(name)}` : '';
       return reply.redirect(
-        `${ENGINE_URL}/jobs/${req.params.id}/artifacts/${req.params.filename}`,
+        `${ENGINE_URL}/jobs/${req.params.id}/artifacts/${req.params.filename}${qs}`,
       );
     },
   );

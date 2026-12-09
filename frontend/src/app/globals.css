@@ -8,7 +8,7 @@
 }
 
 @media (pointer: fine) {
-  html, body, a, button, [role="button"], select, label {
+  html, body, a, button, [role="button"], select, label, .jump-target {
     cursor: none;
   }
 
@@ -24,7 +24,7 @@
 /* Respect a reduced-motion preference: the spring trail is decorative motion,
    so fall back to the native cursor entirely rather than a lagging dot. */
 @media (prefers-reduced-motion: reduce) {
-  html, body, a, button, [role="button"], select, label,
+  html, body, a, button, [role="button"], select, label, .jump-target,
   input, textarea {
     cursor: auto;
   }

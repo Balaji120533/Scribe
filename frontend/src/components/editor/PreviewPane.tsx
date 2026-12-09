@@ -128,6 +128,7 @@ export default function PreviewPane({ preview, onJump, compileState, projectId, 
               state={compileState}
               projectId={projectId}
               projectError={projectError}
+              paperTitle={preview.title}
               onCompile={onCompile}
               onReset={onReset}
             />

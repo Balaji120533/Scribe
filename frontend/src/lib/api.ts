@@ -115,8 +115,10 @@ export const api = {
     return `${GATEWAY}/jobs/${jobId}/stream`;
   },
 
-  artifactUrl(jobId: string, filename: string): string {
-    return `${GATEWAY}/jobs/${jobId}/artifacts/${filename}`;
+  /** `saveAs` is the file name the browser should save the download under. */
+  artifactUrl(jobId: string, filename: string, saveAs?: string): string {
+    const qs = saveAs ? `?name=${encodeURIComponent(saveAs)}` : '';
+    return `${GATEWAY}/jobs/${jobId}/artifacts/${filename}${qs}`;
   },
 
   /** URL to display an uploaded image (ref is "projectId/filename"). */

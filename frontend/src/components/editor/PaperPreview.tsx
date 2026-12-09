@@ -16,7 +16,9 @@ interface Props {
 
 // Hover affordance for clickable (jump-to-editor) elements. An outline never
 // affects layout, so the measurement pass and the pages stay identical.
-const JUMP_CLS = 'cursor-pointer rounded-[1px] hover:outline hover:outline-1 hover:outline-offset-1 hover:outline-[#0071e3]/40';
+// `jump-target` (globals.css) hides the native cursor so only the site's round
+// cursor shows — no hand.
+const JUMP_CLS = 'jump-target rounded-[1px] hover:outline hover:outline-1 hover:outline-offset-1 hover:outline-[#0071e3]/40';
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 // Derived from the engine's real A4 setup (engine/renderer/styles.py) so the

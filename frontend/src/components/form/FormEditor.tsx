@@ -336,6 +336,9 @@ export default function FormEditor({
               exit={{ x: -280, opacity: 0 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="relative z-10 w-72 bg-white rounded-r-2xl overflow-hidden border-r border-gray-200 flex flex-col shadow-xl"
+              // A click on blank space in the sidebar closes the profile menu;
+              // the profile button and menu stop the click (below) so they work normally.
+              onClick={() => setProfileMenuOpen(false)}
             >
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <span className="text-sm font-semibold text-gray-700">Saved Papers</span>
@@ -397,7 +400,7 @@ export default function FormEditor({
               </button>
 
               {user && (
-                <div className="relative">
+                <div className="relative" onClick={e => e.stopPropagation()}>
                   <AnimatePresence>
                     {profileMenuOpen && (
                       <motion.div

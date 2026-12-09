@@ -5,16 +5,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { CompileState } from '@/hooks/useCompileJob';
 import { api } from '@/lib/api';
 import type { CompileFormats } from '@/lib/api';
+import { downloadFileName } from '@/lib/downloadName';
 
 interface Props {
   state: CompileState;
   projectId: string | null;
   projectError: string | null;
+  /** Paper title — the downloads are named after it. */
+  paperTitle: string;
   onCompile: (formats: CompileFormats) => void;
   onReset: () => void;
 }
 
-export default function CompilePanel({ state, projectError, onCompile, onReset }: Props) {
+export default function CompilePanel({ state, projectError, paperTitle, onCompile, onReset }: Props) {
   const { phase, artifacts, warnings, error } = state;
   const isIdle = phase === 'idle';
   const isCompiling = phase === 'compiling';
@@ -159,13 +162,15 @@ export default function CompilePanel({ state, projectError, onCompile, onReset }
             </p>
             {Object.keys(artifacts).map(filename => {
               const jobId = state.jobId;
-              const url = api.artifactUrl(jobId, filename);
               const isDocx = filename.endsWith('.docx');
+              // Saved as "<paper title>.docx / .pdf", not the engine's "output.docx".
+              const saveAs = downloadFileName(paperTitle, isDocx ? 'docx' : 'pdf');
+              const url = api.artifactUrl(jobId, filename, saveAs);
               return (
                 <a
                   key={filename}
                   href={url}
-                  download={filename}
+                  download={saveAs}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 hover:border-black hover:bg-gray-50 transition-all group"
                 >
                   <svg className="w-5 h-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -174,7 +179,7 @@ export default function CompilePanel({ state, projectError, onCompile, onReset }
                   </svg>
                   <div>
                     <p className="text-sm font-medium text-gray-800 group-hover:text-gray-900">
-                      {filename}
+                      {saveAs}
                     </p>
                     <p className="text-xs text-gray-400">
                       {isDocx ? 'Word document (.docx)' : 'PDF document (.pdf)'}
