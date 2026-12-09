@@ -229,6 +229,7 @@ function SortableSection({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      data-source-id={`section:${sec.id}`}
       className="border border-gray-200 rounded-xl overflow-hidden bg-white"
     >
       {/* Section header */}
@@ -309,7 +310,8 @@ function SortableItem({ item, subNumber, canRemove, onPatch, onRemove, onUploadI
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
-      className="flex items-start gap-1"
+      data-source-id={`item:${item.id}`}
+      className="flex items-start gap-1 rounded-lg"
     >
       <div className="pt-2.5">
         <GripHandle attributes={attributes} listeners={listeners} />

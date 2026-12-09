@@ -1,0 +1,270 @@
+import { uid } from '@/types/paper-form';
+import { deriveFields, parseTableRows, rawLines } from './derive';
+import { isPlaceholderNote, mdHeadingLevel, plain } from './markdown';
+import {
+  RE, isAllCapsHeading, isBulletLine, isKnownHeading, isNumberedLine, isRowLine,
+  isStartMarkerLine, isTableCaption, isTitleCaseHeading,
+} from './patterns';
+import { parseReference } from './parseReference';
+import { segmentRaw, type Segment } from './segment';
+import type { Confidence, ImportBlock, ImportBlockType } from './types';
+
+export function makeBlock(
+  type: ImportBlockType,
+  raw: string,
+  confidence: Confidence,
+  reason: string,
+  opts: { level?: 2 | 3; listStyle?: 'bullet' | 'numbered' } = {},
+): ImportBlock {
+  return { id: uid(), type, raw, confidence, reason, ...deriveFields(type, raw, opts) };
+}
+
+const NL = '\n';
+
+const PRE_HEADING_REASON = "Text before the first heading — will go into an 'Introduction' section";
+
+/** Would this single line be read as a heading by rules 10–13? */
+function matchesNumberedOrKnownHeading(t: string): boolean {
+  if (t.length <= 100 && (RE.sub3.test(t) || RE.sub2num.test(t))) return true;
+  if (t.length > 80 || /\.$/.test(t)) return false;
+  return RE.sub2alpha.test(t) || RE.romanHeading.test(t) || RE.arabicHeading.test(t) || isKnownHeading(t);
+}
+
+/** Is the segment after `i` ordinary prose (so a short line before it is a heading)? */
+function nextIsProse(segs: Segment[], i: number): boolean {
+  const next = segs[i + 1];
+  if (!next || next.kind !== 'body') return false;
+  if (isStartMarkerLine(next.lines[0])) return false;
+  return next.lines.length >= 2 || next.lines[0].trim().length > 80;
+}
+
+/**
+ * The title block region: when the first segment before the abstract runs
+ * straight into author lines (no blank line), split its first line off as
+ * the title. Returns the adjusted segment list and whether a split happened.
+ */
+function splitTitle(segs: Segment[], abstractIdx: number): { segs: Segment[]; split: boolean } {
+  const first = segs[0];
+  if (abstractIdx < 1 || !first || first.kind !== 'body') return { segs, split: false };
+  const tooLong = first.lines.length > 3;
+  const glued = abstractIdx === 1 && first.lines.length >= 2;
+  if (!tooLong && !glued) return { segs, split: false };
+  return {
+    segs: [
+      { lines: [first.lines[0]], kind: 'body' },
+      { lines: first.lines.slice(1), kind: 'body' },
+      ...segs.slice(1),
+    ],
+    split: true,
+  };
+}
+
+/**
+ * Classifies segments with the ordered rule table in CLAUDE.md (first match
+ * wins). Every rule records the `reason` it fired, and every block keeps its
+ * exact `raw` slice.
+ */
+export function classify(input: Segment[]): ImportBlock[] {
+  const firstAbstract = input.findIndex(s => s.kind === 'body' && RE.abstract.test(plain(s.lines[0])));
+  const { segs, split } = splitTitle(input, firstAbstract);
+  const abstractIdx = split ? firstAbstract + 1 : firstAbstract;
+
+  const blocks: ImportBlock[] = [];
+  let seenHeading = false;
+  let authorsDone = false;
+
+  segs.forEach((seg, i) => {
+    const raw = segmentRaw(seg);
+    const push = (
+      type: ImportBlockType, confidence: Confidence, reason: string,
+      opts?: { level?: 2 | 3; listStyle?: 'bullet' | 'numbered' },
+    ) => {
+      if (type === 'heading' || type === 'subheading') seenHeading = true;
+      blocks.push(makeBlock(type, raw, confidence, reason, opts));
+    };
+
+    // Segment kinds decided during segmentation.
+    if (seg.kind === 'noise') return push('ignore', 'low', 'Looks like a page number or running header');
+    if (seg.kind === 'refsHeading') {
+      return push('ignore', 'high', "'References' heading — the reference list is added automatically");
+    }
+    if (seg.kind === 'reference') {
+      const parsed = parseReference(rawLines(raw).join(' '));
+      return push('reference', parsed.ok ? 'high' : 'low', parsed.reason);
+    }
+    if (seg.kind === 'math') return push('equation', 'high', 'Matched display-math delimiters');
+
+    // Patterns are tested on the line with Markdown markup removed.
+    const first = plain(seg.lines[0]);
+    const t = first.trim();
+    const single = seg.lines.length === 1;
+    const md = mdHeadingLevel(seg.lines[0]);
+
+    // 3–4: abstract and keywords markers.
+    if (RE.abstract.test(first)) return push('abstract', 'high', "Starts with 'Abstract'");
+    if (RE.keywords.test(first)) return push('keywords', 'high', "Starts with 'Keywords' / 'Index Terms'");
+
+    // 5: title — the first segment, short, before the abstract.
+    if (i === 0 && abstractIdx !== 0) {
+      if (md === 1 && single) {
+        return push('title', 'high', "Markdown '#' title on the first line");
+      }
+      const lastLine = plain(seg.lines[seg.lines.length - 1]).trim();
+      const titleish = seg.lines.length <= 3 && raw.length <= 250 && !/\.$/.test(lastLine)
+        && !RE.figure.test(first) && !isTableCaption(first)
+        && !(abstractIdx < 0 && single && matchesNumberedOrKnownHeading(t));
+      if (titleish) {
+        if (abstractIdx > 0 && split) {
+          return push('title', 'low', 'Assumed the first line is the title — the lines below it look like author details');
+        }
+        if (abstractIdx > 0) return push('title', 'high', 'First line, before the abstract');
+        return push('title', 'low', 'First line of the draft — no abstract found after it');
+      }
+    }
+
+    // 6: between title and abstract — author / affiliation lines, read as
+    // one block so names, affiliation markers and e-mails can be matched up.
+    if (abstractIdx > 0 && i < abstractIdx) {
+      if (authorsDone) return;
+      authorsDone = true;
+      const regionRaw = segs.slice(i, abstractIdx).map(segmentRaw).join(NL);
+      const block = makeBlock('authors', regionRaw, 'low', '');
+      const data = block.authorData!;
+      const nA = data.authors.length;
+      const nF = data.affiliations.length;
+      const ok = nA > 0 && nF > 0;
+      block.confidence = ok ? 'high' : 'low';
+      block.reason = ok
+        ? `Found ${nA} author${nA === 1 ? '' : 's'} and ${nF} affiliation${nF === 1 ? '' : 's'}`
+        : nA > 0
+          ? 'Found author names but no affiliation — check them, or add it in the Authors tab'
+          : 'Text between the title and the abstract — could not find author names';
+      blocks.push(block);
+      return;
+    }
+
+    // 7: a single line wrapped in $…$
+    if (single && /^\s*\$[^$]+\$\s*(?:\(\d{1,3}\))?\s*$/.test(first)) {
+      return push('equation', 'high', 'Line wrapped in $…$');
+    }
+
+    // 8: figure caption
+    if (RE.figure.test(first)) return push('figure', 'high', "Matched 'Fig. n:' caption");
+
+    // 9: table caption, optionally followed by pipe/tab rows
+    if (isTableCaption(first)) {
+      const { rows, consistent } = parseTableRows(seg.lines.slice(1));
+      if (!rows.length) return push('table', 'low', 'Table caption found but no rows — fill in the grid after applying');
+      if (!consistent) return push('table', 'low', 'Table rows have different column counts — check the grid');
+      return push('table', 'high', "Matched 'Table n' caption with rows");
+    }
+    if (seg.lines.length >= 2 && seg.lines.every(l => isRowLine(l))) {
+      return push('table', 'low', 'Table rows without a caption');
+    }
+
+    // Placeholder notes such as "[FIGURE PLACEHOLDER: …]".
+    if (single && isPlaceholderNote(t)) {
+      return push('ignore', 'low', 'Placeholder note — upload the image in the Figure block instead');
+    }
+
+    // Markdown headings: the number of "#" gives the level.
+    if (single && md) {
+      if (md <= 2) return push('heading', 'high', `Markdown '${'#'.repeat(md)}' heading`);
+      const level = md === 3 && !RE.sub3.test(t) ? 2 : 3;
+      return push('subheading', 'high', `Markdown '${'#'.repeat(md)}' heading`, { level });
+    }
+
+    if (single) {
+      // 10–11: numbered / lettered sub-headings
+      if (t.length <= 100 && RE.sub3.test(t)) return push('subheading', 'high', "Matched 'n.n.n' numbering", { level: 3 });
+      if ((t.length <= 100 && RE.sub2num.test(t)) || (t.length <= 80 && RE.sub2alpha.test(t) && !/\.$/.test(t))) {
+        return push('subheading', 'high', "Matched 'n.n' or 'A.' numbering", { level: 2 });
+      }
+      // 12: numbered section heading
+      if (t.length <= 80 && !/\.$/.test(t) && (RE.romanHeading.test(t) || RE.arabicHeading.test(t))) {
+        return push('heading', 'high', "Matched 'I.' / '1.' section numbering");
+      }
+      // 13: well-known section name
+      if (isKnownHeading(t)) return push('heading', 'high', 'Common section name');
+      // 14: ALL CAPS
+      if (isAllCapsHeading(t)) return push('heading', 'low', 'ALL-CAPS line — probably a section heading');
+      // 15: short Title Case line followed by prose
+      if (isTitleCaseHeading(t) && nextIsProse(segs, i)) {
+        return push('heading', 'low', 'Short Title-Case line before a paragraph — probably a heading');
+      }
+    }
+
+    // 16–17: lists
+    if (isBulletLine(first) && seg.lines.filter(l => isBulletLine(l)).length >= 2) {
+      return push('list', 'high', 'Lines start with bullets', { listStyle: 'bullet' });
+    }
+    if (isNumberedLine(first) && seg.lines.filter(l => isNumberedLine(l)).length >= 2) {
+      return push('list', 'high', 'Lines start with 1. / (1) / a)', { listStyle: 'numbered' });
+    }
+
+    // 18: lone page number (repeated lines are caught during segmentation)
+    if (single && RE.pageNumber.test(first)) return push('ignore', 'low', 'Looks like a page number');
+
+    // 19: paragraph
+    if (!seenHeading) return push('paragraph', 'low', PRE_HEADING_REASON);
+    return push('paragraph', 'high', 'Body text');
+  });
+
+  return absorbTableParts(absorbEmptyMarkers(blocks));
+}
+
+const isRowsOnly = (b: ImportBlock) => b.type === 'table' && rawLines(b.raw).every(l => isRowLine(l));
+const hasRows = (b: ImportBlock) => rawLines(b.raw).some(l => isRowLine(l));
+
+/**
+ * "TABLE I" / "DAILY ENERGY CONSUMPTION…" / rows written as separate
+ * paragraphs (common in Markdown and Word exports): join the caption
+ * marker, an optional one-line caption and the rows into one table block.
+ */
+function absorbTableParts(blocks: ImportBlock[]): ImportBlock[] {
+  const out: ImportBlock[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.type !== 'table' || hasRows(b)) { out.push(b); continue; }
+
+    let j = i + 1;
+    const parts = [b.raw];
+    const capCand = blocks[j];
+    if (capCand && (capCand.type === 'heading' || capCand.type === 'paragraph')
+      && rawLines(capCand.raw).length === 1 && !b.caption) {
+      parts.push(capCand.raw);
+      j++;
+    }
+    const rows = blocks[j];
+    if (!rows || !isRowsOnly(rows)) { out.push(b); continue; }
+    parts.push(rows.raw);
+
+    const raw = parts.join(NL);
+    const { consistent } = parseTableRows(rawLines(raw));
+    out.push(makeBlock(
+      'table', raw, consistent ? 'high' : 'low',
+      consistent ? "Matched 'Table n' caption with rows" : 'Table rows have different column counts — check the grid',
+    ));
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * "Abstract" or "Keywords" alone on a line, followed by its text as a
+ * separate paragraph: fold the paragraph into the marker block.
+ */
+function absorbEmptyMarkers(blocks: ImportBlock[]): ImportBlock[] {
+  const out: ImportBlock[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    const next = blocks[i + 1];
+    if ((b.type === 'abstract' || b.type === 'keywords') && !b.text && next?.type === 'paragraph') {
+      out.push(makeBlock(b.type, `${b.raw}\n${next.raw}`, 'high', b.reason));
+      i++;
+      continue;
+    }
+    out.push(b);
+  }
+  return out;
+}

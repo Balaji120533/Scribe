@@ -18,6 +18,7 @@ export default function PaperInfoForm({ form, onChange }: Props) {
       <div>
         <label className={label}>Paper Title {required}</label>
         <input
+          data-source-id="field:title"
           className={input}
           placeholder="e.g. Deep Learning for Edge Computing in IoT Networks"
           value={form.title}
@@ -40,6 +41,7 @@ export default function PaperInfoForm({ form, onChange }: Props) {
       <div>
         <label className={label}>Abstract {required}</label>
         <textarea
+          data-source-id="field:abstract"
           className={`${input} resize-none`}
           rows={6}
           placeholder="Paste or type your abstract here. IEEE typically requires 150–250 words."
@@ -53,6 +55,7 @@ export default function PaperInfoForm({ form, onChange }: Props) {
       <div>
         <label className={label}>Keywords {required}</label>
         <input
+          data-source-id="field:keywords"
           className={input}
           placeholder="edge computing, deep learning, IoT, neural networks"
           value={form.keywords}

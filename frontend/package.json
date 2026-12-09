@@ -8,7 +8,8 @@
     "start": "next start --port 3000",
     "lint": "next lint",
     "copy:mathlive-fonts": "node -e \"const fs=require('fs'),p=require('path');let d=p.dirname(require.resolve('mathlive'));while(!fs.existsSync(p.join(d,'fonts'))&&p.dirname(d)!==d)d=p.dirname(d);fs.cpSync(p.join(d,'fonts'),p.join('public','mathlive-fonts'),{recursive:true});\"",
-    "postinstall": "npm run copy:mathlive-fonts"
+    "postinstall": "npm run copy:mathlive-fonts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@auth/pg-adapter": "^1.11.3",
@@ -37,6 +38,7 @@
     "eslint-config-next": "14.2.15",
     "postcss": "^8.4.39",
     "tailwindcss": "^3.4.6",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "vitest": "^3.2.7"
   }
 }

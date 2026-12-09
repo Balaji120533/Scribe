@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
 import type { PaperForm } from '@/types/paper-form';
 import type { SaveStatus, SavedProject } from '@/hooks/useProject';
+import { isFormEmpty } from '@/lib/smartPaste';
+import type { ImportSummary } from '@/lib/smartPaste';
+import ImportDraftPanel from '@/components/import/ImportDraftPanel';
+import type { JumpTarget } from '@/components/editor/EditorShell';
 import PaperInfoForm from './PaperInfoForm';
 import AuthorForm from './AuthorForm';
 import ContentBuilder from './ContentBuilder';
@@ -20,9 +24,26 @@ interface Props {
   onNewProject: () => void;
   onLoadProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
+  /** Smart Paste apply — the shell applies the form and offers Undo. */
+  onImport: (next: PaperForm, summary: ImportSummary) => void;
+  /** Latest click in the preview; the editor opens and focuses that field. */
+  jumpTarget: JumpTarget | null;
 }
 
 type Tab = 'info' | 'authors' | 'content' | 'references';
+
+/** Which tab holds the field a preview `sourceId` points at. */
+function tabForSource(sourceId: string): Tab {
+  if (sourceId.startsWith('field:')) return 'info';
+  if (sourceId === 'tab:authors') return 'authors';
+  if (sourceId.startsWith('ref:')) return 'references';
+  return 'content';
+}
+
+// First editable control inside a jump target (hidden file inputs, checkboxes
+// and selects are skipped so focus lands on the text the user clicked).
+const FIELD_SELECTOR = 'textarea, input:not([type]), input[type="text"], math-field';
+const JUMP_HIGHLIGHT = ['ring-2', 'ring-[#0071e3]', 'ring-offset-2'];
 
 function IconDoc() {
   return (
@@ -76,9 +97,53 @@ const SAVE_LABEL: Record<SaveStatus, { text: string; color: string }> = {
 export default function FormEditor({
   form, saveStatus, savedProjects,
   onChange, onUploadImage, onNewProject, onLoadProject, onDeleteProject,
+  onImport, jumpTarget,
 }: Props) {
   const [tab, setTab] = useState<Tab>('info');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const formEmpty = isFormEmpty(form);
+
+  // Click-to-jump: open the field's tab, then scroll to it, focus its first
+  // text control and flash a highlight. Ignored while the import panel covers
+  // the form. The lookup is scoped to this pane — the preview carries the same
+  // data-source-id attributes.
+  useEffect(() => {
+    if (!jumpTarget || importOpen) return;
+    const { sourceId } = jumpTarget;
+    setTab(tabForSource(sourceId));
+    let clearHighlight: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(() => {
+      const box = scrollRef.current;
+      const el = box?.querySelector<HTMLElement>(`[data-source-id="${CSS.escape(sourceId)}"]`);
+      if (!box || !el) return;
+      // Scroll only this pane's scroll container. scrollIntoView would also
+      // shift the overflow-hidden ancestors, nudging the whole pane (and the
+      // panels layered over it) out of place.
+      const offset = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      box.scrollTo({
+        top: box.scrollTop + offset - (box.clientHeight - Math.min(el.offsetHeight, box.clientHeight)) / 2,
+        behavior: 'smooth',
+      });
+      const field = el.matches(FIELD_SELECTOR) ? el : el.querySelector<HTMLElement>(FIELD_SELECTOR);
+      field?.focus({ preventScroll: true });
+      el.classList.add(...JUMP_HIGHLIGHT);
+      clearHighlight = setTimeout(() => el.classList.remove(...JUMP_HIGHLIGHT), 1000);
+    }, 60);
+    return () => {
+      clearTimeout(timer);
+      if (clearHighlight) clearTimeout(clearHighlight);
+    };
+    // Only a new click should jump — not tab changes or import toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTarget]);
+
+  const handleImport = (next: PaperForm, summary: ImportSummary) => {
+    onImport(next, summary);
+    setImportOpen(false);
+    setTab('content');
+  };
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   // Id of the paper awaiting delete confirmation — deleting is irreversible
   // (the form lives only in localStorage), so the ✕ arms a confirm step
@@ -109,6 +174,17 @@ export default function FormEditor({
           {saveStatus === 'saved' && <span className="w-1.5 h-1.5 rounded-full bg-[#34c759]" />}
           {saveText}
         </span>
+        <button
+          onClick={() => setImportOpen(true)}
+          title="Paste a draft and detect its structure"
+          className="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[#0071e3] bg-[#0071e3]/10 hover:bg-[#0071e3]/15 transition-colors"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <rect x="8" y="2" width="8" height="4" rx="1" />
+          </svg>
+          Import draft
+        </button>
       </div>
 
       {/* Tabs */}
@@ -134,7 +210,20 @@ export default function FormEditor({
       </div>
 
       {/* Tab content — scrollable */}
-      <div className="flex-1 overflow-y-auto scroll-thin px-4 py-4 min-h-0">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto scroll-thin px-4 py-4 min-h-0">
+        {tab === 'content' && formEmpty && (
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="w-full mb-4 text-left rounded-xl border border-[#0071e3]/20 bg-[#0071e3]/[0.04] hover:bg-[#0071e3]/[0.07] px-4 py-3 transition-colors"
+          >
+            <p className="text-sm font-semibold text-[#1d1d1f]">Already have a draft?</p>
+            <p className="text-[12px] text-gray-500 mt-0.5 leading-snug">
+              Paste it and Smart Paste fills in the sections, figures, tables and references for you to review.{' '}
+              <span className="text-[#0071e3] font-medium">Import draft →</span>
+            </p>
+          </button>
+        )}
         {tab === 'info' && (
           <PaperInfoForm form={form} onChange={onChange} />
         )}
@@ -161,6 +250,17 @@ export default function FormEditor({
           {form.sections.length} section{form.sections.length !== 1 ? 's' : ''} · {form.references.length} ref{form.references.length !== 1 ? 's' : ''}
         </span>
       </div>
+
+      {/* Smart Paste — slides over this pane only, never over the preview */}
+      <AnimatePresence>
+        {importOpen && (
+          <ImportDraftPanel
+            form={form}
+            onApply={handleImport}
+            onClose={() => setImportOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Saved projects sidebar */}
       <AnimatePresence>

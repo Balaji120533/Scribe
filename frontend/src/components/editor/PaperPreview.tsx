@@ -10,7 +10,13 @@ interface Props {
   /** Display scale for the page stack. Layout/pagination always run at 1 —
    *  this only scales the rendered result, so page breaks never depend on it. */
   zoom?: number;
+  /** Called with an element's `data-source-id` when it is clicked. */
+  onJump?: (sourceId: string) => void;
 }
+
+// Hover affordance for clickable (jump-to-editor) elements. An outline never
+// affects layout, so the measurement pass and the pages stay identical.
+const JUMP_CLS = 'cursor-pointer rounded-[1px] hover:outline hover:outline-1 hover:outline-offset-1 hover:outline-[#0071e3]/40';
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 // Derived from the engine's real A4 setup (engine/renderer/styles.py) so the
@@ -280,20 +286,26 @@ function FlowItemView({ item, refCount }: { item: FlowItem; refCount: number }) 
         // and the index terms are bold italic, with the labels bold italic.
         <div className="mb-1">
           {item.abstract && (
-            <div className="text-justify font-bold" style={{ fontSize: FS.abstract, lineHeight: BODY_LINE_HEIGHT }}>
+            <div data-source-id="field:abstract" className={`text-justify font-bold ${JUMP_CLS}`} style={{ fontSize: FS.abstract, lineHeight: BODY_LINE_HEIGHT }}>
               <em className="italic">Abstract—</em>
               {item.abstract}
             </div>
           )}
           {item.keywords.length > 0 && (
-            <div className="mt-1 text-justify font-bold italic" style={{ fontSize: FS.abstract, lineHeight: BODY_LINE_HEIGHT }}>
+            <div data-source-id="field:keywords" className={`mt-1 text-justify font-bold italic ${JUMP_CLS}`} style={{ fontSize: FS.abstract, lineHeight: BODY_LINE_HEIGHT }}>
               Index Terms—{item.keywords.join(', ')}
             </div>
           )}
         </div>
       );
     case 'block':
-      return <Block block={item.block} refCount={refCount} continues={item.continues} />;
+      // Same wrapper in the measurement pass and on the page, so it cannot
+      // change measured heights.
+      return (
+        <div data-source-id={item.block.sourceId} className={item.block.sourceId ? JUMP_CLS : undefined}>
+          <Block block={item.block} refCount={refCount} continues={item.continues} />
+        </div>
+      );
     case 'references':
       return (
         <div className="break-inside-avoid mt-3">
@@ -301,7 +313,8 @@ function FlowItemView({ item, refCount }: { item: FlowItem; refCount: number }) 
           {item.refs.map(ref => (
             <p
               key={ref.key}
-              className="text-gray-600 mb-0.5 leading-tight text-justify"
+              data-source-id={ref.sourceId}
+              className={`text-gray-600 mb-0.5 leading-tight text-justify ${ref.sourceId ? JUMP_CLS : ''}`}
               style={{ fontSize: FS.references, paddingLeft: 10, textIndent: -10 }}
             >
               <span className="font-semibold">[{ref.key}]</span> {ref.text}
@@ -317,7 +330,7 @@ function FlowItemView({ item, refCount }: { item: FlowItem; refCount: number }) 
 // column that bleeds past the visible page edge.
 type PageColumns = { left: FlowItem[]; right: FlowItem[] };
 
-export default function PaperPreview({ preview, zoom = 1 }: Props) {
+export default function PaperPreview({ preview, zoom = 1, onJump }: Props) {
   const measureRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const scratchRef = useRef<HTMLParagraphElement>(null);
@@ -419,7 +432,8 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
 
         for (;;) {
           const space = COLUMN_FILL_BUDGET - colHeight;
-          const rest = { kind: 'block', index: item.index, block: { kind: 'paragraph', text: words.join(' ') } } as FlowItem;
+          const sourceId = item.block.sourceId;
+          const rest = { kind: 'block', index: item.index, block: { kind: 'paragraph', text: words.join(' '), sourceId } } as FlowItem;
 
           if (height <= space + 0.5) {
             place(fragmented ? rest : item, height);
@@ -446,7 +460,7 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
 
           const head = words.slice(0, k).join(' ');
           place(
-            { kind: 'block', index: item.index, continues: true, block: { kind: 'paragraph', text: head } },
+            { kind: 'block', index: item.index, continues: true, block: { kind: 'paragraph', text: head, sourceId } },
             measureText(head),
           );
           nextColumn();
@@ -528,6 +542,13 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
   return (
     <div
       className="select-none"
+      // One delegated handler for every clickable element. The hidden
+      // measurement pass has pointer-events: none, so it never matches.
+      onClick={e => {
+        const el = (e.target as HTMLElement).closest('[data-source-id]');
+        const id = el?.getAttribute('data-source-id');
+        if (id && onJump) onJump(id);
+      }}
       style={{
         fontFamily: '"Times New Roman", Times, serif',
         fontSize: FS.body,
@@ -602,7 +623,7 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
                 paddingTop: Math.round(MARGIN_TOP_PT * PT_TO_PX),
               }}
             >
-              <h1 className="font-bold text-center leading-tight mb-1 tracking-wide" style={{ fontSize: FS.title }}>
+              <h1 data-source-id="field:title" className={`font-bold text-center leading-tight mb-1 tracking-wide ${JUMP_CLS}`} style={{ fontSize: FS.title }}>
                 {preview.title || 'Untitled Paper'}
               </h1>
 
@@ -611,7 +632,7 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
                   {chunk(preview.authorBlocks, 3).map((row, r) => (
                     <div key={r} className="flex justify-center gap-x-6 mb-2 last:mb-0">
                       {row.map((lines, i) => (
-                        <div key={i} className="flex-1 text-center text-gray-700 leading-tight" style={{ fontSize: FS.affiliation }}>
+                        <div key={i} data-source-id="tab:authors" className={`flex-1 text-center text-gray-700 leading-tight ${JUMP_CLS}`} style={{ fontSize: FS.affiliation }}>
                           {lines.map((line, j) => (
                             // First line is the author's name (11pt "Author"
                             // style); the rest are 9pt affiliation lines.
@@ -632,7 +653,8 @@ export default function PaperPreview({ preview, zoom = 1 }: Props) {
           {pageIndex === 0 && wideFigures.map((b, i) => (
             <div
               key={`wide-${i}`}
-              className="pt-2"
+              data-source-id={b.sourceId}
+              className={`pt-2 ${b.sourceId ? JUMP_CLS : ''}`}
               style={{ paddingLeft: PAGE_PADDING_X, paddingRight: PAGE_PADDING_X }}
             >
               <Block block={b} refCount={preview.references.length} />

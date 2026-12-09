@@ -1,0 +1,33 @@
+Measuring Reading Fluency with Smartphone Eye Tracking
+
+ABSTRACT
+
+We evaluate whether the front camera of a commodity smartphone can estimate reading fluency in primary-school children. Gaze estimates were compared against a desktop eye tracker in a study with 48 participants.
+
+KEYWORDS
+
+eye tracking, reading fluency, mobile sensing
+
+INTRODUCTION
+
+Reading fluency is a strong predictor of later academic success (Rasinski, 2004). Laboratory eye trackers are accurate but expensive, which limits their use in schools.
+
+Study Design
+
+Children read four short passages aloud while both devices recorded their gaze. Each session lasted about fifteen minutes.
+
+RESULTS
+
+Fixation durations measured on the phone correlated strongly with the desktop tracker (r = 0.87).
+
+DISCUSSION
+
+Smartphone tracking is accurate enough for classroom screening but not for clinical diagnosis.
+
+BIBLIOGRAPHY
+
+Rasinski, T. V. (2004). Assessing reading fluency. Pacific Resources for Education and Learning.
+
+Krafka, K., Khosla, A., Kellnhofer, P., & Torralba, A. (2016). Eye tracking for everyone. Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, 2176–2184. https://doi.org/10.1109/CVPR.2016.239
+
+Rayner, K. (1998). Eye movements in reading and information processing: 20 years of research. Psychological Bulletin, 124(3), 372–422.

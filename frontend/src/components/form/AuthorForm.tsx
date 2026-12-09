@@ -62,7 +62,7 @@ export default function AuthorForm({ form, onChange }: Props) {
     onChange({ affiliations: updateItem(affiliations, id, patch) });
 
   return (
-    <div className="space-y-6 px-1">
+    <div data-source-id="tab:authors" className="space-y-6 px-1">
 
       {/* Authors */}
       <div>

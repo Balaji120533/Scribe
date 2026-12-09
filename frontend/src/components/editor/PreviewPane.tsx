@@ -10,6 +10,8 @@ import type { CompileFormats } from '@/lib/api';
 
 interface Props {
   preview: DocPreview;
+  /** Click on a preview element → open its field in the editor. */
+  onJump?: (sourceId: string) => void;
   compileState: CompileState;
   projectId: string | null;
   projectError: string | null;
@@ -24,7 +26,7 @@ type Tab = 'preview' | 'compile';
 const ZOOM_STEPS = [0.6, 0.75, 0.9, 1, 1.25, 1.5] as const;
 const DEFAULT_ZOOM_INDEX = 3; // 1.0
 
-export default function PreviewPane({ preview, compileState, projectId, projectError, onCompile, onReset }: Props) {
+export default function PreviewPane({ preview, onJump, compileState, projectId, projectError, onCompile, onReset }: Props) {
   const [tab, setTab] = useState<Tab>('preview');
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const zoom = ZOOM_STEPS[zoomIndex];
@@ -110,7 +112,7 @@ export default function PreviewPane({ preview, compileState, projectId, projectE
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
           >
-            <PaperPreview preview={preview} zoom={zoom} />
+            <PaperPreview preview={preview} zoom={zoom} onJump={onJump} />
           </motion.div>
         )}
 

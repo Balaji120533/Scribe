@@ -1,0 +1,58 @@
+A Hybrid CNN-LSTM Model for Short-Term Traffic Forecasting
+
+Abstract: Accurate short-term traffic forecasts are essential for adaptive
+signal control. We combine convolutional feature extraction with an LSTM
+to model both spatial and temporal dependencies in loop-detector data.
+
+Keywords: traffic forecasting, deep learning, LSTM
+
+1. Introduction
+Urban congestion costs commuters billions of hours every year [1]. Classical
+time-series models such as ARIMA struggle with the non-linear, state-
+of-the-art patterns found in dense road networks [2].
+
+Our contributions are:
+- a hybrid CNN-LSTM architecture for sensor grids,
+- a data-cleaning pipeline that handles missing
+  detector readings,
+- an open benchmark built from two cities.
+
+2. Methodology
+2.1 Data Preparation
+Raw readings are aggregated into five-minute bins and normalised per
+detector.
+
+2.1.1 Handling Missing Values
+Gaps shorter than fifteen minutes are filled by linear interpolation.
+
+2.2 Model Architecture
+The model stacks two convolution layers followed by an LSTM.
+
+$$
+h_t = \sigma(W_h x_t + U_h h_{t-1} + b_h)
+$$
+
+The training procedure is:
+1. normalise each detector series,
+2. train the CNN encoder for ten epochs,
+3. fine-tune the full network end to end.
+
+Figure 1. Architecture of the hybrid CNN-LSTM model.
+
+3. Results
+Table 1: Mean absolute error (vehicles / 5 min)
+| Model | MAE | RMSE |
+| ARIMA | 12.4 | 17.9 |
+| LSTM | 9.8 | 14.1 |
+| CNN-LSTM | 8.1 | 11.6 |
+
+The hybrid model reduces MAE by 17% compared with the plain LSTM [3].
+
+4. Conclusion
+We showed that combining spatial and temporal features improves forecasts.
+
+References
+1. D. Schrank, B. Eisele, and T. Lomax, "Urban mobility report," Texas A&M Transp. Inst., College Station, TX, USA, Tech. Rep., 2019.
+2. Y. Lv, Y. Duan, W. Kang, Z. Li, and F.-Y. Wang, "Traffic flow prediction with big data: A deep learning approach," IEEE Trans. Intell. Transp. Syst., vol. 16, no. 2, pp. 865–873, Apr. 2015.
+3. X. Ma, Z. Tao, Y. Wang, H. Yu, and Y. Wang, "Long short-term memory neural network for traffic speed prediction using remote microwave sensor data,"
+   Transp. Res. C, vol. 54, pp. 187–197, 2015.

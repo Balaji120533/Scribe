@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useFormProject } from '@/hooks/useFormProject';
 import { useCompileJob } from '@/hooks/useCompileJob';
@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import type { CompileFormats } from '@/lib/api';
 import type { DocPreview, PreviewBlock, PreviewSection } from '@/lib/parsePreview';
 import type { PaperForm } from '@/types/paper-form';
+import type { ImportSummary } from '@/lib/smartPaste';
 
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 
@@ -52,7 +53,7 @@ function formToPreview(form: PaperForm): DocPreview {
     const subNumbers = subsectionNumbers(s.content ?? []);
 
     if (s.heading?.trim()) {
-      blocks.push({ kind: 'heading', level: 1, text: s.heading.trim(), numbering: roman });
+      blocks.push({ kind: 'heading', level: 1, text: s.heading.trim(), numbering: roman, sourceId: `section:${s.id}` });
       // Keep the flat sections list for the footer stats / warnings
       const paragraphs = (s.content ?? [])
         .filter(it => it.kind === 'paragraph' && (it as { text?: string }).text?.trim())
@@ -61,14 +62,15 @@ function formToPreview(form: PaperForm): DocPreview {
     }
 
     (s.content ?? []).forEach(item => {
+      const sourceId = `item:${item.id}`;
       switch (item.kind) {
         case 'paragraph':
-          if (item.text?.trim()) blocks.push({ kind: 'paragraph', text: item.text.trim() });
+          if (item.text?.trim()) blocks.push({ kind: 'paragraph', text: item.text.trim(), sourceId });
           break;
         case 'subsection':
           if (item.text?.trim()) {
             const numbering = subNumbers.get(item.id);
-            blocks.push({ kind: 'heading', level: item.level, text: item.text.trim(), numbering });
+            blocks.push({ kind: 'heading', level: item.level, text: item.text.trim(), numbering, sourceId });
             sections.push({ level: item.level, text: item.text });
           }
           break;
@@ -81,6 +83,7 @@ function formToPreview(form: PaperForm): DocPreview {
               caption: item.caption?.trim() ?? '',
               imageUrl: api.imageUrl(item.imageRef),
               wide: item.wide,
+              sourceId,
             });
           }
           break;
@@ -98,6 +101,7 @@ function formToPreview(form: PaperForm): DocPreview {
               headerRow: item.headerRow,
               wide: item.wide,
               center: item.center ?? true,
+              sourceId,
             });
           }
           break;
@@ -106,13 +110,13 @@ function formToPreview(form: PaperForm): DocPreview {
           const latex = stripPlaceholders(item.latex ?? '');
           if (latex) {
             eqCount++;
-            blocks.push({ kind: 'equation', label: `(${eqCount})`, latex });
+            blocks.push({ kind: 'equation', label: `(${eqCount})`, latex, sourceId });
           }
           break;
         }
         case 'list':
           if (item.items?.some(x => x.trim())) {
-            blocks.push({ kind: 'list', style: item.style, items: item.items.filter(x => x.trim()) });
+            blocks.push({ kind: 'list', style: item.style, items: item.items.filter(x => x.trim()), sourceId });
           }
           break;
       }
@@ -129,7 +133,7 @@ function formToPreview(form: PaperForm): DocPreview {
       r.venue?.trim() && `in ${r.venue.trim()}`,
       r.year?.trim(),
     ].filter(Boolean);
-    return { key: String(i + 1), text: parts.join(', ') + '.' };
+    return { key: String(i + 1), text: parts.join(', ') + '.', sourceId: `ref:${r.id}` };
   });
 
   const title    = form?.title    ?? '';
@@ -185,10 +189,44 @@ function formToPreview(form: PaperForm): DocPreview {
   };
 }
 
+/** A click in the preview asking the editor to show one field. `nonce`
+ *  makes a repeat click on the same element jump again. */
+export interface JumpTarget {
+  sourceId: string;
+  nonce: number;
+}
+
 export default function EditorShell() {
   const project    = useFormProject();
   const compileJob = useCompileJob();
   const { toasts, pushToast, dismissToast } = useToasts();
+  const [jumpTarget, setJumpTarget] = useState<JumpTarget | null>(null);
+
+  const handleJump = useCallback((sourceId: string) => {
+    setJumpTarget(prev => ({ sourceId, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  // Smart Paste apply: one form update, with a snapshot so Undo restores
+  // the exact previous form.
+  const handleImport = (next: PaperForm, summary: ImportSummary) => {
+    const snapshot = project.form;
+    project.handleFormChange(next);
+    const parts = [
+      ...(summary.authors ? [`${summary.authors} author${summary.authors === 1 ? '' : 's'}`] : []),
+      `${summary.sections} section${summary.sections === 1 ? '' : 's'}`,
+      `${summary.blocks} block${summary.blocks === 1 ? '' : 's'}`,
+      `${summary.references} reference${summary.references === 1 ? '' : 's'}`,
+    ];
+    let message = `Imported ${parts.join(', ')}`;
+    if (summary.figuresNeedingImages > 0) {
+      const n = summary.figuresNeedingImages;
+      message += ` · ${n} figure${n === 1 ? ' needs an image' : 's need images'}`;
+    }
+    pushToast('info', message, {
+      durationMs: 10_000,
+      action: { label: 'Undo', onClick: () => project.handleFormChange(snapshot) },
+    });
+  };
 
   // Surface the gateway's post-upload DPI check immediately as a toast,
   // instead of only at compile time — see gateway/src/services/image-preflight.ts.
@@ -246,6 +284,8 @@ export default function EditorShell() {
           onNewProject={() => project.initProject()}
           onLoadProject={project.loadProject}
           onDeleteProject={project.deleteProject}
+          onImport={handleImport}
+          jumpTarget={jumpTarget}
         />
       </div>
 
@@ -253,6 +293,7 @@ export default function EditorShell() {
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         <PreviewPane
           preview={preview}
+          onJump={handleJump}
           compileState={compileJob}
           projectId={project.projectId}
           projectError={project.projectError}

@@ -17,18 +17,25 @@ export interface PreviewSection {
   paragraphs?: string[];   // snippet text shown in the live preview
 }
 
-/** Ordered, renderable blocks for the live preview — mirrors document order. */
-export type PreviewBlock =
+/**
+ * Ordered, renderable blocks for the live preview — mirrors document order.
+ * `sourceId` names the form field a block came from (click-to-jump):
+ * `section:<sectionId>`, `item:<itemId>`, `field:title|abstract|keywords`,
+ * `ref:<refId>`, `tab:authors`.
+ */
+export type PreviewBlock = (
   | { kind: 'heading'; level: 1 | 2 | 3; text: string; numbering?: string }
   | { kind: 'paragraph'; text: string }
   | { kind: 'figure'; label: string; caption: string; imageUrl?: string; wide?: boolean }
   | { kind: 'table'; label: string; caption: string; rows: string[][]; headerRow: boolean; wide?: boolean; center?: boolean }
   | { kind: 'equation'; label: string; latex: string }
-  | { kind: 'list'; style: 'bullet' | 'numbered'; items: string[] };
+  | { kind: 'list'; style: 'bullet' | 'numbered'; items: string[] }
+) & { sourceId?: string };
 
 export interface PreviewReference {
   key: string;    // citation label, e.g. "1"
   text: string;   // fully formatted reference line
+  sourceId?: string;
 }
 
 export interface DocPreview {

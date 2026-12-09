@@ -50,7 +50,7 @@ export default function ReferenceForm({ form, onChange }: Props) {
       </p>
 
       {refs.map((ref, idx) => (
-        <div key={ref.id} className="border border-gray-200 rounded-xl p-3 space-y-2">
+        <div key={ref.id} data-source-id={`ref:${ref.id}`} className="border border-gray-200 rounded-xl p-3 space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold text-gray-400">[{idx + 1}]</span>
             <span className="flex-1 text-[11px] text-gray-500 truncate">

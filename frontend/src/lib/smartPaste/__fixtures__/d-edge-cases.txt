@@ -1,0 +1,24 @@
+Edge Computing for Low-Latency Video Analytics
+J. Doe and A. Roe
+Institute of Technology, Pune
+
+Abstract
+Video analytics at the network edge reduces latency but competes with other workloads for scarce compute.
+
+Proc. Workshop on Edge Systems 2024
+I. INTRODUCTION
+Cameras now produce more video than cloud links can carry. Moving inference to edge servers cuts
+the round-trip time from hundreds of milliseconds to tens.
+12
+Proc. Workshop on Edge Systems 2024
+We study how to schedule video analytics jobs next to latency-critical services.
+
+II. SYSTEM MODEL
+Each edge server hosts a GPU shared by several analytics pipelines.
+13
+Proc. Workshop on Edge Systems 2024
+References
+
+M. Satyanarayanan, "The emergence of edge computing," Computer, vol. 50, no. 1, pp. 30–39, 2017.
+
+G. Ananthanarayanan et al., "Real-time video analytics: The killer app for edge computing," Computer, vol. 50, no. 10, pp. 58–67, 2017.
