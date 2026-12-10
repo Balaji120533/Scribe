@@ -18,10 +18,35 @@ download a fully formatted paper — no LaTeX, no Word wrangling.
 
 ---
 
+## 📸 Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/landing.png" alt="Scribe landing page — Your draft. Perfectly typeset." width="900" />
+  <br /><em>Landing page</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="Scribe editor — structured form on the left, live two-column IEEE preview on the right" width="900" />
+  <br /><em>Editor — structured form on the left, live IEEE preview on the right</em>
+</p>
+
+---
+
 ## ✨ Features
 
 - **Structured editor** — title, authors + affiliations, abstract, keywords,
   numbered sections, and per-section content blocks.
+- **Import draft (Smart Paste)** — start a new paper from a draft you already
+  have: paste the text, or pick a `.docx`, `.txt` or `.md` file from your
+  device. Scribe detects the title, authors and affiliations, abstract,
+  keywords, headings, paragraphs, lists, equations, figure and table captions,
+  and references, and shows every block in a **review strip** before anything
+  is applied. Your words are never rewritten; unsure blocks are flagged for
+  review, and one click on **Undo** restores the previous paper. Runs entirely
+  in the browser — rule-based, no AI.
+- **Click to jump** — click any element in the preview (title, heading,
+  paragraph, figure, table, equation, reference) to open and focus it in the
+  editor.
 - **Rich content blocks** — paragraphs, sub-sections (A. / 1)), figures
   (single- and full-width), LaTeX equations, and bullet/numbered lists.
 - **Live preview** — a real two-column IEEE mock-up that updates as you type,
@@ -29,6 +54,7 @@ download a fully formatted paper — no LaTeX, no Word wrangling.
   in document order.
 - **Deterministic compile** — the form is serialised to a fully-resolved JSON
   document model and rendered to `.docx` + `.pdf` by the Python engine.
+  Downloads are named after the paper title (e.g. `My Paper Title.docx`).
 - **Async jobs** — compiles run as background jobs with live progress over SSE.
 - **Preflight checks** — figure DPI, page count, and overflow warnings, listed
   in the compile panel after each run.
@@ -118,16 +144,27 @@ type your paper.
 
 1. **Sign in** — Google OAuth or email/password. Opening the editor while
    signed out redirects to `/login` and returns you afterward.
-2. **Fill the form** on the left — title, authors, abstract, keywords.
-3. **Add sections**, and inside each section add content blocks: paragraphs,
+2. **Start a paper** — click **+ New Paper**. An **Import draft** card
+   appears:
+   - **Paste text** — paste a draft copied from Word, Google Docs or anywhere.
+   - **From device** — choose (or drop) a `.docx`, `.txt` or `.md` file.
+   - **Cancel** — skip importing and write straight into the sections.
+
+   After an import, check the review strip (fix any block marked *needs
+   review*), choose **Replace** or **Append**, and press **Apply**. You can
+   also import later with the **Import draft** button in the top bar.
+3. **Fill the form** on the left — title, authors, abstract, keywords.
+4. **Add sections**, and inside each section add content blocks: paragraphs,
    sub-sections, figures (click to upload an image), equations
    (`x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}` — no `$$` needed), and lists. Type
    `[CITE 1]` inside a paragraph to cite reference #1 — it renders as `[1]`.
-4. **Watch the right pane** render a live two-column IEEE preview with your
-   real images and typeset equations.
-5. **Click Compile** to generate the `.docx` and `.pdf`. Any preflight warnings
+5. **Watch the right pane** render a live two-column IEEE preview with your
+   real images and typeset equations. Click anything in it to jump to its
+   field in the editor.
+6. **Click Compile** to generate the `.docx` and `.pdf`. Any preflight warnings
    (low-DPI figures, page count, etc.) are listed above the download buttons.
-   Download once the job finishes.
+   Download once the job finishes — the files are named after your paper
+   title.
 
 A headless / scriptable path exists too — the engine has a CLI test harness.
 See [`examples/`](examples/) for 3 ready-to-run fixtures:
@@ -137,6 +174,31 @@ cd engine
 uv run python -m engine.cli ../examples/01-minimal.json
 ```
 
+**Import tips**
+
+- Word files keep their structure best when the title uses Word's *Title*
+  style and headings use *Heading 1–3*. Images and equations made with
+  Word's equation editor can't be read from a file — the review screen says
+  how many were skipped, so you can add them after applying.
+- Equations typed as plain text (e.g. `L(θ) = Σ_(i=1)^N w_i · |P_i − P̂_i|  (1)`)
+  are converted to LaTeX and always flagged for review — check them before
+  applying.
+- PDF and old `.doc` files aren't supported; copy the text and use **Paste
+  text**, or save the document as `.docx`.
+
+---
+
+## 🧪 Tests
+
+```bash
+pnpm --filter frontend test     # vitest — Smart Paste parser, file reader, helpers
+```
+
+The Smart Paste parser is a pure function (`parseDraft(text)`), tested with
+real-looking draft fixtures in
+[`frontend/src/lib/smartPaste/__fixtures__/`](frontend/src/lib/smartPaste/__fixtures__/),
+including a check that no block's text is ever rewritten.
+
 ---
 
 ## 📂 Project Structure
@@ -145,9 +207,10 @@ uv run python -m engine.cli ../examples/01-minimal.json
 ├── frontend/        Next.js editor + live preview
 │   └── src/
 │       ├── app/                 App Router pages
-│       ├── components/          editor/, form/  UI
+│       ├── components/          editor/, form/, import/ (Import draft, review strip)
 │       ├── hooks/               useFormProject, useCompileJob
-│       └── lib/                 api client, formToModel, parsePreview
+│       └── lib/                 api client, formToModel, parsePreview,
+│                                smartPaste/ (draft parser + .docx reader)
 ├── gateway/         Fastify orchestrator
 │   └── src/
 │       ├── routes/              projects, jobs
@@ -159,6 +222,7 @@ uv run python -m engine.cli ../examples/01-minimal.json
 │       ├── preflight/           DPI / page-count / overflow checks
 │       └── cli.py               local test harness
 ├── shared/          JSON document-model schema (TS + Pydantic) + docs
+├── docs/            screenshots used in this README
 ├── examples/        3 ready-to-compile sample papers (see examples/README.md)
 ├── scripts/         dev-engine runner, schema-check
 ├── Makefile         make dev / make install
