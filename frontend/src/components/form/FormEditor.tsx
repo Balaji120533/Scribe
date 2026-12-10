@@ -26,7 +26,8 @@ interface Props {
   /** Creates a blank paper; rejects if the gateway can't be reached. */
   onNewProject: () => Promise<unknown> | void;
   onLoadProject: (id: string) => void;
-  onDeleteProject: (id: string) => void;
+  /** Returns 'empty' when the last paper was deleted. */
+  onDeleteProject: (id: string) => 'switched' | 'empty' | 'removed' | void;
   /** Smart Paste apply — the shell applies the form and offers Undo. */
   onImport: (next: PaperForm, summary: ImportSummary) => void;
   /** Latest click in the preview; the editor opens and focuses that field. */
@@ -363,7 +364,12 @@ export default function FormEditor({
                     {confirmDeleteId === p.id ? (
                       <div className="flex items-center gap-1 pr-3">
                         <button
-                          onClick={() => { onDeleteProject(p.id); setConfirmDeleteId(null); }}
+                          onClick={() => {
+                            const result = onDeleteProject(p.id);
+                            setConfirmDeleteId(null);
+                            // Last paper gone: start a blank one and offer to import a draft.
+                            if (result === 'empty') void startNewPaper();
+                          }}
                           className="px-2 py-1 text-[11px] font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors"
                         >
                           Delete

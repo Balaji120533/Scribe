@@ -113,33 +113,48 @@ export function useFormProject() {
     setSaveStatus('saved');
   }, []);
 
-  /** Remove a saved paper: its stored form, its list entry, and — if it's the
-   *  one currently open — the active project pointer too, so the editor falls
-   *  back to a blank form instead of holding a deleted id. The gateway keeps
-   *  projects in memory only and `ensureProject` recreates on demand, so there
-   *  is nothing server-side to clean up. */
-  const deleteProject = useCallback((id: string) => {
+  /** Remove a saved paper: its stored form and its list entry. If it is the
+   *  one currently open, the editor moves on to the next saved paper (the one
+   *  that takes its place in the list, else the previous one). Returns
+   *  'empty' when no paper is left, so the caller can start a new one;
+   *  'switched' when another paper was opened; 'removed' otherwise. The
+   *  gateway keeps projects in memory only and `ensureProject` recreates on
+   *  demand, so there is nothing server-side to clean up. */
+  const deleteProject = useCallback((id: string): 'switched' | 'empty' | 'removed' => {
     localStorage.removeItem(`ieee-form-${id}`);
 
-    setSavedProjects(prev => {
-      const updated = prev.filter(p => p.id !== id);
-      localStorage.setItem(LS_LIST, JSON.stringify(updated));
-      return updated;
-    });
+    const index = savedProjects.findIndex(p => p.id === id);
+    const remaining = savedProjects.filter(p => p.id !== id);
+    setSavedProjects(remaining);
+    localStorage.setItem(LS_LIST, JSON.stringify(remaining));
 
-    if (projectId === id) {
-      // Cancel a pending auto-save, or it would rewrite the entry we just removed.
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      const blank = emptyForm();
-      setForm(blank);
-      latestForm.current = blank;
-      setProjectId(null);
-      setImageRefs([]);
-      setSaveStatus('saved');
-      localStorage.removeItem(LS_PROJECT);
-      localStorage.removeItem(LS_FORM);
+    if (projectId !== id) return 'removed';
+
+    // Cancel a pending auto-save, or it would rewrite the entry we just removed.
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    setImageRefs([]);
+    setSaveStatus('saved');
+
+    const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
+    if (next) {
+      const stored = localStorage.getItem(`ieee-form-${next.id}`);
+      const loaded = stored
+        ? (() => { try { return mergeForm(JSON.parse(stored)); } catch { return emptyForm(); } })()
+        : emptyForm();
+      setForm(loaded);
+      latestForm.current = loaded;
+      setProjectId(next.id);
+      return 'switched';
     }
-  }, [projectId]);
+
+    const blank = emptyForm();
+    setForm(blank);
+    latestForm.current = blank;
+    setProjectId(null);
+    localStorage.removeItem(LS_PROJECT);
+    localStorage.removeItem(LS_FORM);
+    return 'empty';
+  }, [projectId, savedProjects]);
 
   const handleFormChange = useCallback((patch: Partial<PaperForm>) => {
     // Pure state update — no side effects inside the updater
