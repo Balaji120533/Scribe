@@ -230,3 +230,5 @@ including a check that no block's text is ever rewritten.
 ```
 
 ---
+
+<p align="center">Copyright (c) 2026 Balaji S. All rights reserved.</p>
