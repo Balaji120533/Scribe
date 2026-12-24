@@ -36,6 +36,17 @@ const SYMBOL_EMAIL = /^\s*([*†‡§]+)\s*(?:corresponding\s+authors?|e-?mails?
 const AFF_WORDS = /\b(?:department|dept\.?|school|faculty|division|university|universit[äé]|institute|institution|college|laborator(?:y|ies)|lab|cent(?:er|re)|academy|polytechnic|inc\.?|corp(?:oration)?\.?|ltd\.?|llc|gmbh|hospital|ministry|research)\b/i;
 const DEPT_WORDS = /^(?:department|dept\.?|school|faculty|division)\b/i;
 const INST_WORDS = /\b(?:university|universit[äé]|institute|institution|college|academy|polytechnic|inc\.?|corp(?:oration)?\.?|ltd\.?|llc|gmbh|hospital|ministry|laborator(?:y|ies)|cent(?:er|re))\b/i;
+const UNIVERSITY = /\b(?:universit\w*|polit[eé]cni\w*|polytechnic\w*)\b/i;
+/** "(Senior Member, IEEE)" after a name — the paper form has no field for it. */
+const GRADE = /\s*\(\s*(?:(?:graduate|student|senior|life|associate|affiliate)\s+)*(?:member|fellow)\s*(?:,\s*[A-Z]{2,5}\s*)?\)/gi;
+/** The same without brackets: "J. Smith, Senior Member, IEEE, and …". */
+const BARE_GRADE = /,\s*(?:(?:graduate|student|senior|life|associate|affiliate)\s+)*(?:member|fellow)\s*,\s*(?:IEEE|ACM|IET|OSA)\b/gi;
+/** "Jr.", "III": part of the name before the comma, not another author. */
+const NAME_SUFFIX = /^(?:Jr|Sr)\.?$|^(?:II|III|IV)$/;
+/** "(e-mail: a@x.org; ORCID: …)" at the end of an affiliation. */
+const CONTACT_NOTE = /\s*\(\s*(?:e-?mails?|contact|orcid)\b[^()]*\)/gi;
+/** Places whose names contain an institution word. */
+const CITY_WORDS = /^(?:college (?:station|park)|university (?:park|city|heights)|research triangle)/i;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const GROUP_EMAIL = /\{([^}]+)\}\s*@\s*([\w-]+(?:\.[\w-]+)+)/g;
 
@@ -70,8 +81,27 @@ function extractEmails(line: string): string[] {
   return out;
 }
 
-function parseNames(line: string, symbols: Map<ImportAuthor, string>): ImportAuthor[] {
+/** Lower-case letters only, accents removed: "Müller" → ["muller", "mueller"]. */
+function folded(s: string): string[] {
+  const strip = (t: string) => t.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+  const plainForm = s.replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss');
+  const german = plainForm.replace(/ä/gi, 'ae').replace(/ö/gi, 'oe').replace(/ü/gi, 'ue');
+  return [strip(plainForm), strip(german)];
+}
+
+/** How clearly an e-mail address spells out a name (0 = not at all). */
+function emailMatch(email: string, name: string): number {
+  const local = email.split('@')[0].replace(/[^A-Za-z]/g, '').toLowerCase();
+  const words = name.split(/[\s,]+/).filter(w => !NAME_SUFFIX.test(w));
+  const has = (w: string, min: number) => folded(w).some(f => f.length >= min && local.includes(f));
+  if (has(words[words.length - 1] ?? '', 3)) return 3;
+  if (words.some(w => w.split('-').some(part => has(part, 4)))) return 2;
+  return 0;
+}
+
+function parseNames(input: string, symbols: Map<ImportAuthor, string>): ImportAuthor[] {
   const authors: ImportAuthor[] = [];
+  const line = input.replace(GRADE, '').replace(BARE_GRADE, '');
   const pieces = line.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/);
   for (const piece of pieces) {
     let name = piece.trim();
@@ -104,6 +134,13 @@ function parseNames(line: string, symbols: Map<ImportAuthor, string>): ImportAut
       }
       continue;
     }
+    const before = authors[authors.length - 1];
+    if (before && NAME_SUFFIX.test(name)) {
+      before.name += `, ${name}`;
+      before.affiliationKeys.push(...keys);
+      if (symbol) symbols.set(before, (symbols.get(before) ?? '') + symbol);
+      continue;
+    }
     const author: ImportAuthor = { name, email: '', affiliationKeys: keys };
     if (symbol) symbols.set(author, symbol);
     authors.push(author);
@@ -116,13 +153,24 @@ function parseAffiliation(text: string, key: string): ImportAffiliation {
   const aff: ImportAffiliation = { key, department: '', institution: '', city: '', country: '' };
   if (!parts.length) return aff;
 
-  let inst = parts.findIndex(p => INST_WORDS.test(p) && !DEPT_WORDS.test(p));
+  // "Edge Laboratory, Pacific Bay University": the university is the institution.
+  let inst = parts.findIndex(p => UNIVERSITY.test(p) && !DEPT_WORDS.test(p));
+  if (inst < 0) inst = parts.findIndex(p => INST_WORDS.test(p) && !DEPT_WORDS.test(p));
   if (inst < 0) inst = parts.findIndex(p => !DEPT_WORDS.test(p));
   if (inst < 0) inst = 0;
 
   aff.department = parts.slice(0, inst).join(', ');
-  aff.institution = parts[inst];
-  const rest = parts.slice(inst + 1);
+  // "Institute for X, Y Research Lab, Zurich": both belong to the institution.
+  let last = inst;
+  while (last + 1 < parts.length && AFF_WORDS.test(parts[last + 1]) && !CITY_WORDS.test(parts[last + 1])) last++;
+  aff.institution = parts.slice(inst, last + 1).join(', ');
+  const rest = parts.slice(last + 1);
+  // "San Jose, CA 95112 USA": the state and postcode go with the city.
+  const tail = rest[rest.length - 1]?.split(/\s+/) ?? [];
+  if (tail.length > 1 && !COUNTRIES.has(tail.join(' ').toLowerCase())) {
+    const at = tail.findIndex((_, i) => i > 0 && COUNTRIES.has(tail.slice(i).join(' ').toLowerCase()));
+    if (at > 0) rest.splice(rest.length - 1, 1, tail.slice(0, at).join(' '), tail.slice(at).join(' '));
+  }
   if (rest.length === 1) {
     if (COUNTRIES.has(rest[0].toLowerCase())) aff.country = rest[0];
     else aff.city = rest[0];
@@ -146,6 +194,8 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
   const authors: ImportAuthor[] = [];
   const affiliations: ImportAffiliation[] = [];
   const emails: string[] = [];
+  /** E-mail address → the affiliation it was printed with. */
+  const emailAff = new Map<string, string>();
   const symbols = new Map<ImportAuthor, string>();
   const symbolEmails: { symbol: string; email: string }[] = [];
   /** "1,2 School …" → marker 2 is another name for affiliation 1. */
@@ -154,7 +204,7 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
   const split = lines.flatMap(l => (AFF_MARKER.test(l) && AFF_SPLIT.test(l) ? l.split(AFF_SPLIT) : [l]));
 
   for (const raw of split) {
-    const line = raw.trim();
+    const line = raw.trim().replace(/^[-•▪◦‣]\s+/, '');
     if (!line || /^\d{1,4}$/.test(line)) continue;
 
     // "*Corresponding author: x@y.org"
@@ -182,7 +232,8 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
       // An affiliation line may end with an e-mail: "…, India (a@x.com)".
       const inline = extractEmails(text);
       emails.push(...inline);
-      let clean = text;
+      for (const e of inline) emailAff.set(e, key);
+      let clean = text.replace(CONTACT_NOTE, '');
       for (const e of inline) clean = clean.split(e).join('');
       clean = clean.replace(/[\s(),;]+$/, '').replace(/\b(?:e-?mails?)\s*:?\s*$/i, '').trim();
       affiliations.push(parseAffiliation(clean, key));
@@ -198,10 +249,20 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
     if (owner) owner.email = email;
     else emails.push(email);
   }
+  // An address that spells out one author's name is theirs, whatever the order.
+  const unplaced = emails.filter(e => {
+    const free = authors.filter(a => !a.email).map(a => ({ a, score: emailMatch(e, a.name) }));
+    const best = Math.max(0, ...free.map(f => f.score));
+    const top = free.filter(f => f.score === best);
+    if (best === 0 || top.length !== 1) return true;
+    top[0].a.email = e;
+    return false;
+  });
   const noEmail = authors.filter(a => !a.email);
-  emails.forEach((e, i) => { if (noEmail[i]) noEmail[i].email = e; });
+  unplaced.forEach((e, i) => { if (noEmail[i]) noEmail[i].email = e; });
 
-  // Authors without a marker: one affiliation for everyone, or one each in order.
+  // Authors without a marker: the affiliation listing their e-mail, else one
+  // affiliation for everyone, or one each in order.
   const keys = new Set(affiliations.map(a => a.key));
   authors.forEach((a, i) => {
     a.affiliationKeys = a.affiliationKeys
@@ -209,7 +270,7 @@ export function parseAuthorBlock(lines: string[]): AuthorBlockData {
       .filter((k, j, all) => keys.has(k) && all.indexOf(k) === j);
     if (a.affiliationKeys.length || !affiliations.length) return;
     const aff = affiliations.length === authors.length ? affiliations[i] : affiliations[0];
-    a.affiliationKeys = [aff.key];
+    a.affiliationKeys = [(a.email && emailAff.get(a.email)) || aff.key];
   });
 
   return { authors, affiliations };

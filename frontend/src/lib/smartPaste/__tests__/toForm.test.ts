@@ -66,6 +66,12 @@ describe('toForm — replace mode', () => {
     expect(table).toMatchObject({ kind: 'table', headerRow: true, wide: false, center: true });
   });
 
+  it('lets a table with many columns span both columns of the page', () => {
+    const next = toForm(parseDraft(load('g-word-messy-draft.txt')), emptyForm(), 'replace');
+    const tables = next.sections.flatMap(x => x.content).filter(c => c.kind === 'table') as { wide: boolean }[];
+    expect(tables.map(t => t.wide)).toEqual([false, false, true, false]);
+  });
+
   it('creates structured references and converts citations', () => {
     expect(form.references).toHaveLength(6);
     expect(form.references[0]).toMatchObject({ authors: 'A. Smith, B. Jones', year: '2019' });

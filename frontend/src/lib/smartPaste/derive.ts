@@ -49,8 +49,9 @@ export function parseTableRows(lines: string[]): { rows: string[][]; consistent:
     if (!isRowLine(line)) continue;
     let cells: string[];
     if (line.includes('|')) {
-      const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-      cells = inner.split('|').map(c => c.trim());
+      const inner = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+      // "\|" is a bar inside a cell, not a column edge.
+      cells = inner.split(/(?<!\\)\|/).map(c => c.replace(/\\\|/g, '|').trim());
       if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
     } else {
       cells = line.split('\t').map(c => c.trim());
@@ -68,7 +69,7 @@ export function parseTableRows(lines: string[]): { rows: string[][]; consistent:
 function stripMathDelimiters(raw: string): string {
   let s = raw.trim();
   // Trailing equation number after the closing delimiter: "$$ … $$ (3)"
-  s = s.replace(/\s*\(\d{1,3}[a-z]?\)\s*$/, '');
+  s = s.replace(/\s*\((?:[A-Z]\.)?\d{1,3}[a-z]?\)\s*$/, '');
   // An equation number written inside: "\tag{3}" (the engine numbers equations).
   s = s.replace(/\s*\\tag\*?\{[^}]*\}\s*/g, ' ');
   const env = s.match(/^\\begin\{(equation|align|gather)\*?\}([\s\S]*?)\\end\{\1\*?\}$/);

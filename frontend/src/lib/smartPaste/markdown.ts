@@ -31,6 +31,14 @@ export function plainReference(s: string): string {
     .replace(/(^|[\s(,"“])_([^_\n]+)_(?=[\s,.;:)]|$)/g, '$1$2');
 }
 
+/**
+ * "[REVIEWER CHECK: …]", "[TODO: …]", "[Note to editor …]" — a whole line in
+ * brackets that talks about the draft rather than belonging to it.
+ */
+export function isEditorialNote(line: string): boolean {
+  return /^\s*\[\s*(?:reviewers?|editors?|authors?|note|todo|to do|fixme|comment|check|verify|remove|draft|internal|reminder)\b[^\]]*\]\s*$/i.test(line);
+}
+
 /** "[FIGURE PLACEHOLDER: …]", "[Insert image here]" — an author's note, not content. */
 export function isPlaceholderNote(line: string): boolean {
   return /^\s*\[\s*(?:figure|fig\.?|image|insert|placeholder|diagram)\b[^\]]*\]\s*$/i.test(line);

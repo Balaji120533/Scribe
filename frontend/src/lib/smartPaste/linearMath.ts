@@ -1,3 +1,5 @@
+import { ACCENT, GREEK, SUB, SUPER, SYMBOLS, mathLetter } from './mathSymbols';
+
 /**
  * Equations typed as plain text ("linear" math), as Word users often write
  * them:  L(θ) = (1/N) Σ_(i=1)^N w_i · |P_i − P̂_i| + λ ||θ||₂²      (1)
@@ -36,38 +38,6 @@ export function isLinearEquation(line: string): boolean {
 
 // ------------------------------------------------------------------ to LaTeX
 
-const GREEK: Record<string, string> = {
-  α: '\\alpha', β: '\\beta', γ: '\\gamma', δ: '\\delta', ε: '\\varepsilon', ϵ: '\\epsilon', ζ: '\\zeta',
-  η: '\\eta', θ: '\\theta', ϑ: '\\vartheta', ι: '\\iota', κ: '\\kappa', λ: '\\lambda', μ: '\\mu', ν: '\\nu',
-  ξ: '\\xi', π: '\\pi', ρ: '\\rho', σ: '\\sigma', ς: '\\varsigma', τ: '\\tau', υ: '\\upsilon', φ: '\\varphi',
-  ϕ: '\\phi', χ: '\\chi', ψ: '\\psi', ω: '\\omega',
-  Γ: '\\Gamma', Δ: '\\Delta', Θ: '\\Theta', Λ: '\\Lambda', Ξ: '\\Xi', Π: '\\Pi', Σ: '\\Sigma',
-  Υ: '\\Upsilon', Φ: '\\Phi', Ψ: '\\Psi', Ω: '\\Omega',
-};
-
-const SYMBOLS: Record<string, string> = {
-  '∑': '\\sum', '∏': '\\prod', '∫': '\\int', '∮': '\\oint', '√': '\\sqrt', '∞': '\\infty', '∂': '\\partial',
-  '∇': '\\nabla', '≤': '\\le', '⩽': '\\le', '≥': '\\ge', '⩾': '\\ge', '≠': '\\ne', '≈': '\\approx',
-  '≡': '\\equiv', '∝': '\\propto', '∈': '\\in', '∉': '\\notin', '⊂': '\\subset', '⊆': '\\subseteq',
-  '∪': '\\cup', '∩': '\\cap', '∀': '\\forall', '∃': '\\exists', '→': '\\to', '←': '\\leftarrow',
-  '⇒': '\\Rightarrow', '⇔': '\\Leftrightarrow', '×': '\\times', '·': '\\cdot', '⋅': '\\cdot',
-  '±': '\\pm', '∓': '\\mp', '÷': '\\div', '…': '\\ldots', '⋯': '\\cdots', '‖': '\\|', '∥': '\\|',
-  '°': '^\\circ', '∗': '*',
-};
-
-const SUPER: Record<string, string> = {
-  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
-  '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i', 'ᵀ': 'T',
-};
-const SUB: Record<string, string> = {
-  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
-  '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', 'ₐ': 'a', 'ₑ': 'e', 'ᵢ': 'i', 'ⱼ': 'j', 'ₖ': 'k', 'ₙ': 'n', 'ₜ': 't',
-};
-const ACCENT: Record<string, string> = {
-  '̂': '\\hat', '̃': '\\tilde', '̄': '\\bar', '̅': '\\bar', '̇': '\\dot',
-  '̈': '\\ddot', '⃗': '\\vec',
-};
-
 /** Index of the bracket closing the one at `open`, or -1. */
 function matching(s: string, open: number): number {
   const o = s[open];
@@ -88,7 +58,10 @@ function convert(s: string): string {
   };
 
   for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
+    // A math letter outside the basic plane ("𝒢") takes two code units.
+    const cp = s.codePointAt(i) ?? 0;
+    const ch = cp > 0xffff ? String.fromCodePoint(cp) : s[i];
+    if (ch.length === 2) i++;
     const next = s[i + 1];
 
     // Combining accent on the previous character: P̂ → \hat{P}
@@ -137,15 +110,13 @@ function convert(s: string): string {
       continue;
     }
 
-    if (ch === '−' || ch === '–') { out += '-'; continue; }
-
     // Σ / Π used as big operators (followed by a limit) vs as letters.
     if ((ch === 'Σ' || ch === 'Π') && (next === '_' || next === '^' || (SUB[next ?? ''] !== undefined))) {
       cmd(ch === 'Σ' ? '\\sum' : '\\prod', next);
       continue;
     }
 
-    const mapped = GREEK[ch] ?? SYMBOLS[ch];
+    const mapped = GREEK[ch] ?? SYMBOLS[ch] ?? mathLetter(ch);
     if (mapped) {
       cmd(mapped, next);
       continue;

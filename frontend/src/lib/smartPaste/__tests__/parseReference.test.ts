@@ -110,3 +110,23 @@ describe('parseReference', () => {
     expect(CASES.length).toBeGreaterThanOrEqual(10);
   });
 });
+
+describe('parseReference — books, standards and preprints', () => {
+  it.each([
+    ['[5] D. P. Bertsekas, Dynamic Programming and Optimal Control, 4th ed., vol. 1. Belmont, MA, USA: Athena Scientific, 2017.',
+      { authors: 'D. P. Bertsekas', title: 'Dynamic Programming and Optimal Control', venue: '4th ed., vol. 1. Belmont, MA, USA: Athena Scientific', year: '2017' }],
+    ['[16] K. Zhou, J. C. Doyle, and K. Glover, Robust and Optimal Control. Upper Saddle River, NJ, USA: Prentice-Hall, 1996.',
+      { authors: 'K. Zhou, J. C. Doyle, K. Glover', title: 'Robust and Optimal Control', venue: 'Upper Saddle River, NJ, USA: Prentice-Hall', year: '1996' }],
+    ['[8] IEEE Standard for Information Technology—Part 11: Wireless LAN, IEEE Std 802.11ax-2021, May 2021.',
+      { authors: '', title: 'IEEE Standard for Information Technology—Part 11: Wireless LAN', venue: 'IEEE Std 802.11ax-2021', year: '2021' }],
+  ])('%s', (input, expected) => {
+    const p = parseReference(input);
+    expect(p).toMatchObject({ ok: true, check: true });
+    expect(p.ref).toMatchObject(expected);
+  });
+
+  it('uses the arXiv number as the venue when there is no other', () => {
+    expect(parseReference('[7] S. Müller, "A title," 2026, arXiv:2603.09999 [cs.LG]. (synthetic preprint)').ref)
+      .toMatchObject({ title: 'A title', venue: 'arXiv:2603.09999 [cs.LG]', year: '2026' });
+  });
+});

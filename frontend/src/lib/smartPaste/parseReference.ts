@@ -5,6 +5,8 @@ export interface ParsedReference {
   /** True when at least a title and a year were found. */
   ok: boolean;
   reason: string;
+  /** Split correctly, but the user should look at it. */
+  check?: boolean;
 }
 
 const LABEL_RE = /^\s*(?:\[\d{1,3}\]|\d{1,3}\.)\s*/;
@@ -26,6 +28,8 @@ function normalizeAuthors(s: string): string {
     .replace(/,\s*$/, '')
     .replace(/,?\s+and\s+/g, ', ')
     .replace(/,\s*,/g, ',')
+    // "Working Group." ends a sentence; "et al." and "Jr." keep their full stop.
+    .replace(/([a-z]{3})\.$/, '$1')
     .trim();
 }
 
@@ -92,6 +96,8 @@ function parseIeee(s: string): ParsedReference | null {
   venue = venue.replace(/^[\s,.]+/, '').replace(/^in:?\s+/i, '').replace(/[\s,]+$/, '');
   if (cut < 0) venue = venue.replace(/\.$/, '');
   ref.venue = venue.trim();
+  // `"Title," 2026, arXiv:2603.09999 [cs.LG]`: the preprint number is the venue.
+  if (!ref.venue) ref.venue = /\barXiv:\s?[\w.\/-]*\w(?:\s\[[\w.-]+\])?/i.exec(rest)?.[0] ?? '';
 
   const ok = !!ref.title && !!ref.year;
   return {
@@ -120,6 +126,39 @@ function parseApa(s: string): ParsedReference | null {
   return { ref, ok: !!ref.title, reason: 'Parsed as an APA-style reference' };
 }
 
+const INITIALS = "(?:[A-ZÀ-Þ]\\.[\\s-]?)+\\s*";
+const SURNAME = "(?:(?:van|von|de|der|den|di|da|la|le|al|el|bin)\\s+)*[A-ZÀ-Þ][A-Za-zÀ-ɏ'’-]+";
+const NAME = `(?:${INITIALS}${SURNAME}(?:,?\\s+(?:Jr\\.|Sr\\.|II|III|IV))?)`;
+/** "M. J. Neely, " / "K. Zhou, J. C. Doyle, and K. Glover, " at the start of an entry. */
+const NAME_LIST = new RegExp(`^${NAME}(?:(?:,?\\s+and\\s+|,\\s+)${NAME})*(?:,?\\s+et al\\.)?(?:,\\s*Eds?\\.)?,\\s+`);
+
+/** IEEE book: `A. Author, Title, 2nd ed., vol. 1. City, Country: Publisher, 2017.` */
+function parseBook(s: string): ParsedReference | null {
+  const names = NAME_LIST.exec(s);
+  if (!names) return null;
+  const rest = s.slice(names[0].length);
+  // Title, then the edition/volume or the end of its sentence, then "City: Publisher, year".
+  const m = /^(.+?)(?:,\s+(?=\d+(?:st|nd|rd|th)\s+ed\b|vol\.\s|ser\.\s|rev\.\s+ed\b)|\.\s+(?=[^:]*:\s))(.*?[^\s,]),\s*((?:19|20)\d{2})\.?\s*$/.exec(rest);
+  if (!m || !/:\s/.test(m[2])) return null;
+  const ref = empty();
+  ref.authors = normalizeAuthors(names[0]);
+  ref.title = m[1].trim();
+  ref.venue = m[2].trim();
+  ref.year = m[3];
+  return { ref, ok: true, check: true, reason: "A book — the paper prints every reference as '\"title\", in venue, year', so check how this one reads" };
+}
+
+/** A standard: `IEEE Standard for …, IEEE Std 802.11ax-2021, May 2021.` */
+function parseStandard(s: string): ParsedReference | null {
+  const m = /^(.+?),\s*((?:IEEE\s+Std|ISO(?:\/IEC)?|IEC|ITU-T|RFC|ETSI|3GPP|ANSI|NIST)\b[^,]*),\s*(?:[A-Z][a-z]{2,8}\.?\s+)?((?:19|20)\d{2})\.?\s*$/.exec(s);
+  if (!m) return null;
+  const ref = empty();
+  ref.title = m[1].trim();
+  ref.venue = m[2].trim();
+  ref.year = m[3];
+  return { ref, ok: true, check: true, reason: 'A standard with no author — check the fields' };
+}
+
 /** Splits one reference string into ReferenceEntry fields. Never invents text. */
 export function parseReference(input: string): ParsedReference {
   const s = stripReferenceLabel(input).trim();
@@ -128,6 +167,8 @@ export function parseReference(input: string): ParsedReference {
   const apa = parseApa(s);
   if (apa?.ok) return apa;
   if (ieee) return ieee;
+  const other = parseBook(s) ?? parseStandard(s);
+  if (other) return other;
   const ref = empty();
   ref.title = s;
   const ids = extractIds(s);

@@ -1,11 +1,13 @@
 import { uid } from '@/types/paper-form';
 import { deriveFields, parseTableRows, rawLines } from './derive';
-import { isPlaceholderNote, mdHeadingLevel, plain } from './markdown';
+import { isEditorialNote, isPlaceholderNote, mdHeadingLevel, plain } from './markdown';
 import { isLinearEquation } from './linearMath';
 import {
   RE, isAllCapsHeading, isBulletLine, isKnownHeading, isNumberedLine, isRowLine,
   isStartMarkerLine, isTableCaption, isTitleCaseHeading,
 } from './patterns';
+import { MAX_EQUATION_WIDTH, equationWidth } from './equationWidth';
+import { flagNumberShifts } from './numberShifts';
 import { parseReference } from './parseReference';
 import { segmentRaw, type Segment } from './segment';
 import type { Confidence, ImportBlock, ImportBlockType } from './types';
@@ -24,6 +26,16 @@ const NL = '\n';
 
 /** A bracketed placeholder note ending a caption (the space before it stays in the caption's raw). */
 const TRAILING_NOTE = /\[\s*(?:figure|fig\.?|image|insert|placeholder|diagram)\b[^\]]*\]\s*$/i;
+
+/** "*These authors contributed equally… supported by Grant …": a first-page footnote, not a name or address. */
+const AUTHOR_NOTE = /\b(?:contributed equally|equal contribution|supported (?:in part )?by|funded by|under grant|corresponding authors)\b/i;
+
+/** Several lines that read as program code or a config file rather than prose. */
+function isCodeLike(lines: string[]): boolean {
+  if (lines.length < 4) return false;
+  const code = lines.filter(l => /[{};]\s*$|^\s*[{}\])]+,?\s*$|^\s*["'][\w.-]+["']\s*:|=>|<-|\)\s*:\s*$/.test(l)).length;
+  return code / lines.length >= 0.5;
+}
 
 const PRE_HEADING_REASON = "Text before the first heading — will go into an 'Introduction' section";
 
@@ -68,7 +80,19 @@ function splitTitle(segs: Segment[], abstractIdx: number): { segs: Segment[]; sp
  * wins). Every rule records the `reason` it fired, and every block keeps its
  * exact `raw` slice.
  */
-export function classify(input: Segment[]): ImportBlock[] {
+export function classify(all: Segment[]): ImportBlock[] {
+  // Notes in brackets above the title ("[REVIEWER CHECK: …]") are set aside, so
+  // the title is still the first thing the rules below see.
+  let lead = 0;
+  while (lead < all.length - 1 && all[lead].kind === 'body' && all[lead].lines.length === 1
+    && /^\s*\[[^\]]*\s[^\]]*\]\s*$/.test(plain(all[lead].lines[0]))) lead++;
+  const notes = all.slice(0, lead).map(s => makeBlock('ignore', segmentRaw(s), 'low', NOTE_REASON));
+  return [...notes, ...classifySegments(all.slice(lead))];
+}
+
+const NOTE_REASON = 'Note in brackets — left out of the paper; change its type to keep it';
+
+function classifySegments(input: Segment[]): ImportBlock[] {
   const firstAbstract = input.findIndex(s => s.kind === 'body' && RE.abstract.test(plain(s.lines[0])));
   const { segs, split } = splitTitle(input, firstAbstract);
   const abstractIdx = split ? firstAbstract + 1 : firstAbstract;
@@ -94,9 +118,16 @@ export function classify(input: Segment[]): ImportBlock[] {
     }
     if (seg.kind === 'reference') {
       const parsed = parseReference(rawLines(raw).join(' '));
-      return push('reference', parsed.ok ? 'high' : 'low', parsed.reason);
+      if (/^[—–-]+$/.test(parsed.ref.authors)) {
+        return push('reference', 'low', "'—' stands for the authors of the reference above — fill in their names");
+      }
+      return push('reference', parsed.ok && !parsed.check ? 'high' : 'low', parsed.reason);
     }
-    if (seg.kind === 'math') return push('equation', 'high', 'Matched display-math delimiters');
+    if (seg.kind === 'math') {
+      return equationWidth(deriveFields('equation', raw).latex ?? '') > MAX_EQUATION_WIDTH
+        ? push('equation', 'low', 'Very long equation — it is shrunk to fit one column and may be hard to read; consider splitting it into two')
+        : push('equation', 'high', 'Matched display-math delimiters');
+    }
     if (seg.kind === 'afterRefs') {
       return push('ignore', 'low', 'Text after the reference list — left out of the paper; change its type to keep it');
     }
@@ -134,7 +165,10 @@ export function classify(input: Segment[]): ImportBlock[] {
     if (abstractIdx > 0 && i < abstractIdx) {
       if (authorsDone) return;
       authorsDone = true;
-      const regionRaw = segs.slice(i, abstractIdx).map(segmentRaw).join(NL);
+      let end = abstractIdx;
+      while (end - 1 > i && AUTHOR_NOTE.test(segmentRaw(segs[end - 1]))
+        && /^\s*[*†‡§]|[.]\s*$/.test(segmentRaw(segs[end - 1]))) end--;
+      const regionRaw = segs.slice(i, end).map(segmentRaw).join(NL);
       const block = makeBlock('authors', regionRaw, 'low', '');
       const data = block.authorData!;
       const nA = data.authors.length;
@@ -147,6 +181,9 @@ export function classify(input: Segment[]): ImportBlock[] {
           ? 'Found author names but no affiliation — check them, or add it in the Authors tab'
           : 'Text between the title and the abstract — could not find author names';
       blocks.push(block);
+      for (const s of segs.slice(end, abstractIdx)) {
+        blocks.push(makeBlock('ignore', segmentRaw(s), 'low', 'Author footnote (contribution, funding) — left out; put it in the Acknowledgment if you need it'));
+      }
       return;
     }
 
@@ -190,6 +227,8 @@ export function classify(input: Segment[]): ImportBlock[] {
       return push('ignore', 'low', 'Placeholder note — upload the image in the Figure block instead');
     }
 
+    if (single && isEditorialNote(t)) return push('ignore', 'low', NOTE_REASON);
+
     // Markdown headings: the number of "#" gives the level.
     if (single && md) {
       if (md <= 2) return push('heading', 'high', `Markdown '${'#'.repeat(md)}' heading`);
@@ -202,6 +241,11 @@ export function classify(input: Segment[]): ImportBlock[] {
       if (t.length <= 100 && RE.sub3.test(t)) return push('subheading', 'high', "Matched 'n.n.n' numbering", { level: 3 });
       if ((t.length <= 100 && RE.sub2num.test(t)) || (t.length <= 80 && RE.sub2alpha.test(t) && !/\.$/.test(t))) {
         return push('subheading', 'high', "Matched 'n.n' or 'A.' numbering", { level: 2 });
+      }
+      // 11b: "a) Thermal Throttling Model" on its own above a paragraph
+      if (t.length <= 80 && RE.sub3paren.test(t) && !/[.;:,]$/.test(t)
+        && isTitleCaseHeading(t.replace(RE.headingNumber, '')) && nextIsProse(segs, i)) {
+        return push('subheading', 'low', "Short 'a)' line before a paragraph — probably a sub-heading", { level: 3 });
       }
       // 12: numbered section heading
       if (t.length <= 80 && !/\.$/.test(t) && (RE.romanHeading.test(t) || RE.arabicHeading.test(t))) {
@@ -228,12 +272,16 @@ export function classify(input: Segment[]): ImportBlock[] {
     // 18: lone page number (repeated lines are caught during segmentation)
     if (single && RE.pageNumber.test(first)) return push('ignore', 'low', 'Looks like a page number');
 
+    if (isCodeLike(seg.lines)) {
+      return push('paragraph', 'low', 'Looks like program code — the paper has no code block, so its lines run together; consider adding it as a figure');
+    }
+
     // 19: paragraph
     if (!seenHeading) return push('paragraph', 'low', PRE_HEADING_REASON);
     return push('paragraph', 'high', 'Body text');
   });
 
-  return absorbTableParts(absorbEmptyMarkers(blocks));
+  return flagNumberShifts(absorbTableParts(absorbEmptyMarkers(blocks)));
 }
 
 const isRowsOnly = (b: ImportBlock) => b.type === 'table' && rawLines(b.raw).every(l => isRowLine(l));

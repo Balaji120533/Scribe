@@ -1,5 +1,6 @@
 import type { PaperForm } from '@/types/paper-form';
 import type { DocumentModel, Block } from '@/types/document-model';
+import { latexForEngine } from '@/lib/engineLatex';
 import { subsectionNumbers } from '@/lib/numbering';
 
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X',
@@ -96,7 +97,7 @@ export function formToModel(form: PaperForm): DocumentModel {
         }
 
         case 'equation': {
-          const latex = stripPlaceholders(item.latex);
+          const latex = latexForEngine(stripPlaceholders(item.latex));
           if (latex) {
             eqCounter++;
             blocks.push({ type: 'equation', anchor: `EQ ${eqCounter}`, latex, inline: false });

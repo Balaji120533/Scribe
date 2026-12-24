@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { parseAuthorBlock } from '../parseAuthors';
 
 describe('parseAuthorBlock', () => {
+  it('membership grades, name suffixes, and authors matched to affiliations by e-mail', () => {
+    const r = parseAuthorBlock([
+      'Elena Rossi-Bianchi*,† (Senior Member, IEEE), Sébastien Müller-Kowalski, Jr. (Graduate Student Member, IEEE), Mei-Ling Chen, III† (Fellow, IEEE), and K. Wójcik, Member, IEEE',
+      '¹ Department of ECE, Politecnico di Torino, 10129 Turin, Italy (e-mail: k.wojcik@polito.it; e.rossi-bianchi@polito.it; ORCID: 0000-0002-1825-0097)',
+      '² Institute for Resilient Systems, ETH-Style Research Lab, 8092 Zurich, Switzerland (e-mail: s.mueller@example.ch)',
+      '³ Edge Intelligence Laboratory, Pacific Bay University, San Jose, CA 95112 USA (e-mail: ml.chen@example.edu)',
+    ]);
+    expect(r.authors.map(a => [a.name, a.email, a.affiliationKeys])).toEqual([
+      ['Elena Rossi-Bianchi', 'e.rossi-bianchi@polito.it', ['1']],
+      ['Sébastien Müller-Kowalski, Jr.', 's.mueller@example.ch', ['2']],
+      ['Mei-Ling Chen, III', 'ml.chen@example.edu', ['3']],
+      ['K. Wójcik', 'k.wojcik@polito.it', ['1']],
+    ]);
+    expect(r.affiliations.map(a => [a.department, a.institution, a.city, a.country])).toEqual([
+      ['Department of ECE', 'Politecnico di Torino', '10129 Turin', 'Italy'],
+      ['', 'Institute for Resilient Systems, ETH-Style Research Lab', '8092 Zurich', 'Switzerland'],
+      ['Edge Intelligence Laboratory', 'Pacific Bay University', 'San Jose, CA 95112', 'USA'],
+    ]);
+  });
+
   it('superscript markers map authors to numbered affiliations', () => {
     const r = parseAuthorBlock([
       'Arun Kumar¹, Balaji S.², and Priya Sharma¹,²',

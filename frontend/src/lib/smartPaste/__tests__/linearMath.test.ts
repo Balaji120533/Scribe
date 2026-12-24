@@ -39,11 +39,11 @@ describe('linearToLatex', () => {
 
   it.each([
     ['E = mc²', 'E = mc^{2}'],
-    ['x ∈ ℝ, a ≠ b', 'x \\in ℝ, a \\ne b'],
+    ['x ∈ ℝ, a ≠ b', 'x \\in \\mathbb{R}, a \\neq b'],
     ['Σ x_i', '\\Sigma x_i'],
     ['Δt → 0', '\\Delta t \\to 0'],
     ['θ̃ = θ', '\\tilde{\\theta} = \\theta'],
-    ['T_min ≤ T ≤ T_max', 'T_{min} \\le T \\le T_{max}'],
+    ['T_min ≤ T ≤ T_max', 'T_{min} \\leq T \\leq T_{max}'],
     ['log(x) + exp(y)', '\\log(x) + \\exp(y)'],
     ['a_(i,j)^(n+1)', 'a_{i,j}^{n+1}'],
     ['x₁₂ = 30°', 'x_{12} = 30^\\circ'],

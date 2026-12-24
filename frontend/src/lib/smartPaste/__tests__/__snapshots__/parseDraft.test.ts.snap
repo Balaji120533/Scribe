@@ -1382,3 +1382,992 @@ exports[`parseDraft — fixture snapshots > matches snapshot: f-docx-stress-test
   },
 ]
 `;
+
+exports[`parseDraft — fixture snapshots > matches snapshot: g-word-messy-draft.txt 1`] = `
+[
+  {
+    "confidence": "low",
+    "text": "[REVIEWER CHECK: Verify grant GOSF-2026-8841-A & p99 variance before camera-ready upload!]",
+    "type": "ignore",
+  },
+  {
+    "confidence": "high",
+    "text": "Adaptive Spatio-Temporal Hypergraph Attention for Sub-Millisecond Edge-Cloud Inference: A Closed-Loop ℋ∞ Stability Approach",
+    "type": "title",
+  },
+  {
+    "confidence": "high",
+    "text": "Elena Rossi-Bianchi, Krzysztof Wójcik, Subramanian Priyadarshini, Sébastien Müller-Kowalski, Jr., Mei-Ling Chen, III, Tariq Al-Mansoori",
+    "type": "authors",
+  },
+  {
+    "confidence": "low",
+    "text": "*Authors E. Rossi-Bianchi and K. Wójcik contributed equally to this work.  †Corresponding authors: E. Rossi-Bianchi (e.rossi-bianchi@polito-example.it) and M.-L. Chen, III (ml.chen@pacificbay-example.edu). This work was supported in part by the Global Open Systems Foundation under Grant GOSF-2026-8841-A and in part by the Euro-Indo Edge Consortium under Project EIEC-402.",
+    "type": "ignore",
+  },
+  {
+    "confidence": "high",
+    "text": "Real-time cyber-physical workloads—ranging from cooperative autonomous intersection control to high-frequency smart-grid synchrophasor estimation—demand sub-millisecond inference latency under bursty wireless fading and non-stationary topology drift. While graph neural networks (GNNs) effectively exploit pairwise spatial correlations, standard message-passing architectures degrade catastrophically when higher-order multi-agent couplings evolve faster than the cloud control plane can re-optimize partitioning boundaries [1]. In this paper, we propose AST-HGAT-ℋ∞, an Adaptive Spatio-Temporal Hypergraph Attention framework coupled with a closed-loop discrete-time ℋ∞ offloading controller. By factorizing dynamic incidence matrices via low-rank Kronecker updates and enforcing bounded L₂-gain attenuation against queue-length perturbations, our system sustains p₉₉ tail latencies of 0.78 ± 0.04 ms across 128 heterogeneous edge nodes while maintaining ℱ₁ ≥ 0.962 under 35% packet-drop bursts. Extensive hardware-in-the-loop evaluations—spanning ARM Cortex-A78AE, NVIDIA Jetson Orin AGX (64 GB), and Xilinx Alveo U250 FPGA targets—demonstrate a 3.4× reduction in worst-case deadline violations relative to state-of-the-art split-inference baselines.",
+    "type": "abstract",
+  },
+  {
+    "confidence": "high",
+    "text": "Hypergraph neural networks, edge-cloud continuum, H-infinity control, sub-millisecond inference, dynamic offloading, Lyapunov stability, cyber-physical systems",
+    "type": "keywords",
+  },
+  {
+    "confidence": "low",
+    "text": "NOMENCLATURE",
+    "type": "heading",
+  },
+  {
+    "confidence": "low",
+    "rows": [
+      [
+        "Symbol",
+        "Definition and Physical Units",
+      ],
+      [
+        "𝒢_t = (𝒱, ℰ_t, H_t)",
+        "Dynamic hypergraph at discrete slot t ∈ ℕ with vertices V and active hyperedges E_t.",
+      ],
+      [
+        "H_t ∈ {0,1}",
+        "Sparse binary incidence matrix (N × M_t) mapping N edge nodes to M_t active hyperedges.",
+      ],
+      [
+        "D_v, D_e",
+        "Diagonal vertex-degree and hyperedge-cardinality matrices.",
+      ],
+      [
+        "X_t ∈ ℝ",
+        "Node telemetry feature tensor at slot t of shape N × d (normalized, dimensionless).",
+      ],
+      [
+        "q_i(t)",
+        "Local inference backlog queue at edge device i (tasks).",
+      ],
+      [
+        "τ_i^{e2e}(t)",
+        "End-to-end service latency including serialization, RF hop, and compute (ms).",
+      ],
+      [
+        "γ > 0",
+        "Prescribed H-infinity disturbance-attenuation bound.",
+      ],
+      [
+        "α_{i,e}^{(h)}",
+        "Multi-head hypergraph attention coefficient for head h ∈ {1, …, H}.",
+      ],
+      [
+        "Θ_s, Θ_c",
+        "Split-model parameter subsets hosted at edge (s) and cloud (c).",
+      ],
+      [
+        "W_K^{(t)} ⊗ W_L^{(t)}",
+        "Low-rank Kronecker factor approximation of the temporal transition operator.",
+      ],
+    ],
+    "text": "",
+    "type": "table",
+  },
+  {
+    "confidence": "high",
+    "text": "INTRODUCTION",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "Next-generation industrial automation, tactile robotics, and distributed wide-area monitoring systems operate within stringent real-time envelopes where inference deadlines rarely exceed 1.0–2.5 ms [2], [3].  Deploying deep neural networks exclusively in hyperscale cloud data centers violates these deadlines because wide-area backhaul round-trip times (RTTs) fluctuate between 10-20 ms under mild congestion and exceed 85 ms during BGP route reconvergence [4]–[7]. Conversely, executing monolithic spatio-temporal models solely on thermally constrained edge accelerators induces rapid thermal throttling, memory bandwidth saturation, and catastrophic accuracy degradation when global context disappears.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Recent split-computing frameworks partition neural graphs across an edge-cloud continuum, transmitting intermediate activation tensors over IEEE 802.11ax or 5G URLLC links [8]. Nevertheless, three fundamental bottlenecks persist in existing literature—even when considering quantized transformers or lightweight message-passing networks (e.g., GATv2, GraphSAGE, and ST-GCN) [2], [5]–[8], [12]:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "items": [
+      "Pairwise Representation Deficit: Standard graphs model strictly dyadic relations (|e| = 2). Multi-vehicle maneuvers, synchronized three-phase inverter faults, and cooperative drone formations exhibit higher-order group couplings (|e| ≥ 3) that cannot be reconstructed without combinatorial clique expansion.",
+      "Open-Loop Partition Fragility: Heuristic offloading schedulers rely on moving-average bandwidth estimators rather than closed-loop robustness guarantees. Under bursty Rayleigh fading or sudden CPU contention—i.e., non-Gaussian tail perturbations—queue backlogs diverge super-linearly, triggering cascading deadline misses.",
+      "Static Incidence Recomputation Overhead: Rebuilding dynamic hypergraph Laplacians from scratch requires O(N²·M_t) floating-point operations per frame, consuming more than 60% of a typical sub-millisecond inference budget on embedded ARM cores!",
+    ],
+    "text": "Pairwise Representation Deficit: Standard graphs model strictly dyadic relations (|e| = 2). Multi-vehicle maneuvers, synchronized three-phase inverter faults, and cooperative drone formations exhibit higher-order group couplings (|e| ≥ 3) that cannot be reconstructed without combinatorial clique expansion.
+Open-Loop Partition Fragility: Heuristic offloading schedulers rely on moving-average bandwidth estimators rather than closed-loop robustness guarantees. Under bursty Rayleigh fading or sudden CPU contention—i.e., non-Gaussian tail perturbations—queue backlogs diverge super-linearly, triggering cascading deadline misses.
+Static Incidence Recomputation Overhead: Rebuilding dynamic hypergraph Laplacians from scratch requires O(N²·M_t) floating-point operations per frame, consuming more than 60% of a typical sub-millisecond inference budget on embedded ARM cores!",
+    "type": "list",
+  },
+  {
+    "confidence": "high",
+    "text": "To resolve these limitations, Dr. A. Vance et al. (personal communication, Sept. 2026) noted that “control-theoretic partitioners must decouple structural representation updates from fast-timescale layer placement." Building on this insight, the primary contributions of this paper are summarized as follows:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "items": [
+      "Low-Rank Adaptive Hypergraph Attention (LRA-HGAT): We formulate an incremental Kronecker-factored incidence update reducing per-slot attention complexity from O(N·M_t·d) to O(r(N+M_t)d), where rank r ≪ min(N, M_t), preserving accuracy under sudden node churn.",
+      "Closed-Loop H∞ Offloading Regulator: We cast dynamic split-point selection and batch-size throttling as a discrete-time switched linear parameter-varying (LPV) system, proving bounded L2-gain attenuation γ ≤ 0.84 via linear matrix inequalities (LMIs).",
+      "Sub-contribution (a): Exact feasibility conditions for simultaneous RF fading and thermal derating disturbances.",
+      "Sub-contribution (b): Lock-free zero-copy shared-memory IPC ring buffer compatible with heterogeneous edge SoCs.",
+      "Hardware-in-the-Loop Validation Suite: We evaluate AST-HGAT-H∞ across 128 emulated and physical nodes using real-world trace replays, open-sourcing our deterministic FPGA-bridged telemetry pipeline at https://example.org/ast-hgat-v2?branch=main&artifact=ieee_2026_benchmark_suite_long_query_test.",
+    ],
+    "text": "Low-Rank Adaptive Hypergraph Attention (LRA-HGAT): We formulate an incremental Kronecker-factored incidence update reducing per-slot attention complexity from O(N·M_t·d) to O(r(N+M_t)d), where rank r ≪ min(N, M_t), preserving accuracy under sudden node churn.
+Closed-Loop H∞ Offloading Regulator: We cast dynamic split-point selection and batch-size throttling as a discrete-time switched linear parameter-varying (LPV) system, proving bounded L2-gain attenuation γ ≤ 0.84 via linear matrix inequalities (LMIs).
+Sub-contribution (a): Exact feasibility conditions for simultaneous RF fading and thermal derating disturbances.
+Sub-contribution (b): Lock-free zero-copy shared-memory IPC ring buffer compatible with heterogeneous edge SoCs.
+Hardware-in-the-Loop Validation Suite: We evaluate AST-HGAT-H∞ across 128 emulated and physical nodes using real-world trace replays, open-sourcing our deterministic FPGA-bridged telemetry pipeline at https://example.org/ast-hgat-v2?branch=main&artifact=ieee_2026_benchmark_suite_long_query_test.",
+    "type": "list",
+  },
+  {
+    "confidence": "high",
+    "text": "The remainder of this article is organized as follows. Section II surveys related work in hypergraph learning and robust offloading. Section III formalizes the system model and queueing dynamics. Section IV details the AST-HGAT-ℋ∞ architecture, theoretical guarantees, and pseudocode. Section V presents empirical benchmarks and ablation studies. Section VI discusses limitations and threats to validity, and Section VII concludes the paper.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "High-level overview of the proposed AST-HGAT-H∞ closed-loop inference pipeline. (a) Multi-agent clusters form transient hyperedges e₁, e₂, e₃ rather than pairwise cliques. (b) Split-layer index k*(t) migrates dynamically across layers {1,…,L}. (c) Feedback gain K(ρ_t) suppresses backlog spikes caused by bursty RF disturbance w(t).",
+    "type": "figure",
+  },
+  {
+    "confidence": "high",
+    "text": "Related Work",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "Dynamic representation learning on irregular domains evolved rapidly from spectral graph convolutions to anisotropic attention operators [9]. Early works such as Vaswani et al. [10] established scaled dot-product self-attention on dense sequences, inspiring sparse graph adaptations that attend over 1-hop neighborhoods. For systems experiencing higher-order group interactions, hypergraph neural networks (HGNNs) replace the adjacency matrix with a weighted incidence operator H and hyperedge weight matrix W_e [14]. [Note: intentional out-of-order citation trap—[14] cited before [11] and [13].] Although recent hypergraph transformers achieve impressive offline classification accuracy, their quadratic pairwise-to-hyperedge projection cost prevents real-time deployment below 5 ms.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "On the systems side, split inference gained traction after Neurosurgeon profiled layer-wise execution versus output activation sizes across cloud-edge pairs [11]. Subsequent frameworks incorporated early-exit branches, adaptive neural compression, and reinforcement learning (RL) schedulers [13]. However, model-free RL agents exhibit unpredictable transient behavior during out-of-distribution workload surges; a policy trained on stationary Poisson arrivals often suffers overshoot greater than 400% under heavy-tailed Pareto bursts (cf. Sec. V-B).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Control-theoretic offloading provides stronger formal guarantees. Lyapunov drift-plus-penalty controllers balance throughput and energy expenditure over infinite horizons [15], yet they primarily guarantee asymptotic queue stability rather than finite-time disturbance rejection. By contrast, ℋ∞ state-feedback synthesis—widely deployed in aerospace actuators and microgrid frequency stabilization—explicitly bounds the worst-case energy ratio between tracking error and external disturbances [16]. Prior attempts to marry ℋ∞ control with DNN offloading neglected topological coupling across co-located sensors, treating each node as an isolated M/G/1 queue. To the best of our knowledge, AST-HGAT-ℋ∞ is the first unified co-design merging incremental hypergraph attention with formally verified LPV ℋ∞ split-layer control.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "SYSTEM MODEL & PROBLEM FORMULATION",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "Consider an edge-cloud cyber-physical cluster comprising N sensor-actuator nodes indexed by i ∈ {1, …, N}, connected via shared wireless access points to a centralized GPU aggregation server. Time is slotted into uniform control intervals t = 0, 1, 2, … of duration Δt = 250 μs.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "level": 2,
+    "text": "Dynamic Hypergraph Representation",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "At each time slot t, node i emits a telemetry feature vector x_i(t) ∈ ℝ^d. Co-occurring spatial and semantic relations induce a time-varying hypergraph 𝒢_t = (𝒱, ℰ_t, H_t, W_{e,t}), where each hyperedge e ∈ E_t groups an arbitrary subset of vertices with cardinality |e| ≥ 2. The normalized hypergraph Laplacian is defined as:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "\\boldsymbol{\\Delta}_{t} = \\mathbf{I}_{N} - \\mathbf{D}_{v,t}^{-1/2} \\mathbf{H}_{t} \\mathbf{W}_{e,t} \\mathbf{D}_{e,t}^{-1} \\mathbf{H}_{t}^{\\top} \\mathbf{D}_{v,t}^{-1/2}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "where D_{v,t} = diag(Σ_{e∈E_t} w_e H_{i,e,t}) and D_{e,t} = diag(Σ_{i∈V} H_{i,e,t}). Computing (1) directly via dense matrix-matrix products incurs prohibitive cost; therefore, we track incremental perturbations δH_t = H_t − H_{t−1} whenever the Hamming distance ‖δH_t‖₀ satisfies the sparsity trigger.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "level": 3,
+    "text": "Queueing and End-to-End Latency Dynamics",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "Each edge device maintains a local inference buffer q_i(t) ≥ 0 fed by exogenous arrival rate a_i(t). When the neural pipeline of depth L is partitioned at split layer k_i(t) ∈ {0, 1, …, L}, layers 1…k_i(t) execute locally while layers (k_i(t)+1)…L execute in the cloud. Define the per-slot end-to-end latency vector as:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "\\tau_{i}^{\\mathrm{e2e}}(t) = \\underbrace{\\sum_{\\ell=1}^{k_{i}(t)} \\frac{c_{\\ell}}{f_{i}^{\\mathrm{cpu}}(t)}}_{\\text{edge compute}} + \\underbrace{\\frac{b(k_{i}(t))\\cdot\\beta_{i}(t)}{R_{i}(t)}}_{\\text{RF serialization}} + \\underbrace{\\sum_{\\ell=k_{i}(t)+1}^{L} \\frac{c_{\\ell}}{f^{\\mathrm{cld}}} + \\tau_{i}^{\\mathrm{prop}}}_{\\text{cloud compute + RTT}}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "Here c_ℓ denotes FLOPs of layer ℓ, f_i^{cpu}(t) is the instantaneous thermally throttled clock frequency, b(k) is the serialized activation byte count at cut k, β_i(t) ∈ (0, 1] is the adaptive bit-width compression ratio, and R_i(t) is the achievable wireless throughput. Notice how step (1) of the calibration routine—not to be confused with Eq. (1)—initializes f_i^{cpu}(0) from the board support package.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "level": 3,
+    "text": "Piecewise Thermal Throttling Model",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "Device clock frequency obeys a smooth piecewise saturation constraint governed by die temperature T_i(t) in degrees Celsius:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "f_{i}^{\\mathrm{cpu}}(t) = \\begin{cases} f_{\\max}, & \\text{if }T_{i}(t) \\leq T_{\\mathrm{th}} \\\\ f_{\\max} - \\kappa_{T}(T_{i}(t) - T_{\\mathrm{th}}) & \\text{if }T_{\\mathrm{th}} < T_{i}(t) < T_{\\mathrm{crit}} \\\\ f_{\\min}, & \\text{if }T_{i}(t) \\geq T_{\\mathrm{crit}} \\end{cases}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "where T_th = 78 °C, T_crit = 94 °C, and κ_T = (f_max − f_min)/(T_crit − T_th).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Definition 1 (ε-Admissible Split-Control Policy). A feedback offloading law π: (q_t, X_t, R_t) ↦ (k_t, β_t) is called ε-admissible if, for every finite-energy exogenous disturbance sequence w ∈ ℓ₂[0,∞) representing packet drops, bursty arrivals, and thermal spikes, the closed-loop system achieves ∑_{t=0}^∞ ‖z_t‖² ≤ γ² ∑_{t=0}^∞ ‖w_t‖² + ε with deadline-violation probability Pr[τ_i^{e2e}(t) > τ_max] ≤ 10⁻³.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "TABLE 1 summarizes key hardware profile parameters measured across our heterogeneous testbed nodes prior to closed-loop deployment (note intentional inconsistent label 'TABLE 1' vs standard 'Table I').",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "rows": [
+      [
+        "Platform Node",
+        "Peak Compute (TOPS)",
+        "Memory BW (GB/s)",
+        "Thermal Cap (W)",
+        "T_th (°C)",
+        "INT8 Cut Cost (μs)ᵃ",
+      ],
+      [
+        "ARM Cortex-A78AE (8c)",
+        "0.64",
+        "51.2",
+        "15.0",
+        "82",
+        "142.3 ± 6.1",
+      ],
+      [
+        "Jetson Orin AGX (64 GB)",
+        "275.0",
+        "204.8",
+        "60.0",
+        "78",
+        "28.7 ± 1.4",
+      ],
+      [
+        "Xilinx Alveo U250 FPGA",
+        "33.3",
+        "77.0",
+        "225.0",
+        "85",
+        "11.4 ± 0.3",
+      ],
+      [
+        "Cloud H100 SXM5",
+        "3,958.0ᵇ",
+        "3,350.0",
+        "700.0",
+        "83",
+        "—",
+      ],
+    ],
+    "text": "Heterogeneous Edge-Cloud Hardware Profile Specifications",
+    "type": "table",
+  },
+  {
+    "confidence": "high",
+    "text": "ᵃMeasured at batch size B=4, feature dim d=128, averaged over 10,000 warm iterations.  ᵇDense INT8 Tensor Core peak; — indicates N/A (cloud sink).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "adaptive hypergraph architecture & control",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "(Intentional messy lowercase section header and lowercase Roman numeral to test formatter auto-capitalization.)",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "level": 2,
+    "text": "Low-Rank Kronecker Hypergraph Attention",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "To avoid reconstructing dense node-hyperedge attention tensors on every 250 μs tick, we parameterize the multi-head hypergraph propagation layer at depth ℓ via an intentionally wide equation that stresses IEEE single-column wrapping and automatic line-breaking:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "\\mathbf{X}_{t}^{(\\ell+1)} = \\sigma\\left(\\frac{1}{H}\\sum_{h=1}^{H} [\\mathbf{D}_{v,t}^{-1/2}(\\mathbf{H}_{t-1}+\\mathbf{U}_{t}\\boldsymbol{\\Sigma}_{t}\\mathbf{V}_{t}^{\\top})\\mathbf{W}_{e,t}^{(h)}\\mathbf{D}_{e,t}^{-1}\\mathbf{A}_{e,t}^{(h)}(\\mathbf{H}_{t-1}+\\mathbf{U}_{t}\\boldsymbol{\\Sigma}_{t}\\mathbf{V}_{t}^{\\top})^{\\top}\\mathbf{D}_{v,t}^{-1/2}\\mathbf{X}_{t}^{(\\ell)}(\\mathbf{W}_{\\mathrm{K}}^{(\\ell,h)} \\otimes \\mathbf{W}_{\\mathrm{L}}^{(\\ell,h)})]\\right) + \\boldsymbol{\\Gamma}_{\\mathrm{res}}\\mathbf{X}_{t}^{(\\ell)}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "where U_t ∈ ℝ^{N×r}, Σ_t = diag(σ₁,…,σ_r), and V_t ∈ ℝ^{M_t×r} form the rank-r randomized SVD approximation of the sparse incidence innovation δH_t, σ(·) denotes the SiLU activation, and Γ_res is a learnable skip-connection scaling gate. Attention logits inside A_{e,t}^{(h)} are computed jointly over vertex embeddings and mean-pooled hyperedge descriptors:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "\\alpha_{i,e}^{(h)} = \\frac{\\exp(\\mathrm{LeakyReLU}(\\mathbf{a}_{h}^{\\top}[\\mathbf{P}_{h}\\mathbf{x}_{i}^{(\\ell)} \\| \\mathbf{Q}_{h}\\bar{e}_{t}^{(\\ell)}]))}{\\sum_{e'\\in\\mathcal{N}(i)} \\exp(\\mathrm{LeakyReLU}(\\mathbf{a}_{h}^{\\top}[\\mathbf{P}_{h}\\mathbf{x}_{i}^{(\\ell)} \\| \\mathbf{Q}_{h}{\\bar{e}'}_{t}^{(\\ell)}]))}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "Here ∥ denotes vector concatenation along the channel axis, and 𝒩(i) = {e ∈ E_t : H_{i,e,t} = 1}.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "level": 2,
+    "text": "Switched LPV H∞ Offloading Controller",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "Linearizing the discrete backlog-latency dynamics around an operating trajectory (q̄, k̄, β̄) yields the switched LPV state-space equation parameterized by scheduling variable ρ_t = (R_i(t), T_i(t)) ∈ 𝒫:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "\\begin{bmatrix} \\mathbf{q}_{t+1} \\\\ \\mathbf{e}_{t+1} \\\\ \\mathbf{z}_{t} \\end{bmatrix} = \\begin{bmatrix} \\mathbf{A}_{q}(\\rho_{t}) & \\mathbf{0} & \\mathbf{B}_{u}(\\rho_{t}) \\\\ \\mathbf{C}_{e} & \\mathbf{I}_{N} & \\mathbf{D}_{e}(\\rho_{t}) \\\\ \\mathbf{C}_{z} & \\mathbf{Q}_{z} & \\mathbf{D}_{zu} \\end{bmatrix}\\begin{bmatrix} \\mathbf{q}_{t} \\\\ \\mathbf{e}_{t} \\\\ \\mathbf{u}_{t} \\end{bmatrix} + \\begin{bmatrix} \\mathbf{B}_{w} \\\\ \\mathbf{0} \\\\ \\mathbf{D}_{zw} \\end{bmatrix}\\mathbf{w}_{t}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "Theorem 1 (Discrete-Time H∞ Closed-Loop Stability). Let ρ_t lie within the convex polytope 𝒫 = co{ρ⁽¹⁾, …, ρ⁽ˢ⁾}. Suppose there exist symmetric positive-definite matrices P_s = P_sᵀ ≻ 0 and feedback gain variables Y_s (s = 1, …, S) satisfying the Schur-complement LMI:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "\\begin{bmatrix} \\mathbf{P}_{s} & \\mathbf{0} & (\\mathbf{A}_{s}\\mathbf{P}_{s}+\\mathbf{B}_{u,s}\\mathbf{Y}_{s})^{\\top} & (\\mathbf{C}_{z}\\mathbf{P}_{s}+\\mathbf{D}_{zu}\\mathbf{Y}_{s})^{\\top} \\\\ \\star & \\gamma^{2}\\mathbf{I} & \\mathbf{B}_{w}^{\\top} & \\mathbf{D}_{zw}^{\\top} \\\\ \\star & \\star & \\mathbf{P}_{s'} & \\mathbf{0} \\\\ \\star & \\star & \\star & \\mathbf{I} \\end{bmatrix} \\succ 0\\quad \\forall s, s' \\in \\{1,\\ldots,S\\}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "where ⋆ denotes symmetric transposed blocks. Then the gain-scheduled feedback law u_t = Σ_{s=1}^S μ_s(ρ_t) Y_s P_s⁻¹ ξ_t guarantees global exponential stability for w_t ≡ 0 and enforces H∞ performance bound ‖z‖_{ℓ₂} < γ‖w‖_{ℓ₂} under arbitrary polytopic switching.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Lemma 1 (Spectral Error Bound of Rank-r Incidence Updates). If ‖δH_t‖_F ≤ η and the (r+1)-th singular value of δH_t obeys σ_{r+1} ≤ η/√r, then the Frobenius-norm deviation between the exact Laplacian (1) and its low-rank surrogate is bounded by O(η · d_min⁻¹).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Algorithm 1: AST-HGAT-H_infinity Online Control and Inference Loop",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Input : Initial hypergraph H_0, offline LMI vertices {(P_s, Y_s)}_{s=1}^S, rank r, threshold eta_trig, deadline tau_max, control slot Delta_t. Output: Real-time inference predictions y_hat(t), adaptive split k*(t), bit-width cap beta*(t).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "items": [
+      "Initialize ring buffer RB <- alloc_pinned_zero_copy(capacity=1024);",
+      "for each control slot t = 1, 2, ... do",
+      "Sample telemetry X_t, SNR/rate R_t, die temp T_t, backlog q_t;",
+      "delta_H <- H_t - H_{t-1};",
+      "if ||delta_H||_0 > eta_trig then",
+      "(U_t, Sigma_t, V_t) <- rand_svd_power_iter(delta_H, rank=r, iter=2);",
+      "Update Kronecker factor cache W_K^(t), W_L^(t);",
+      "else",
+      "Reuse cached factors (U_{t-1}, Sigma_{t-1}, V_{t-1});",
+      "end if",
+      "Compute barycentric weights mu_s(rho_t) over polytope vertices;",
+      "K_t <- sum_{s=1}^S mu_s(rho_t) * (Y_s @ inv(P_s));",
+      "u_t <- clip(K_t @ [q_t; e_t], u_min, u_max);",
+      "(k*(t), beta*(t)) <- quantize_split_policy(k_{t-1}, beta_{t-1}, u_t);",
+      "if edge_compute_est(k*(t), T_t) > 0.85 * tau_max then",
+      "Trigger fallbackINT4_bypass(k*(t) <- max(0, k*(t) - 1));",
+      "end if",
+      "z_edge <- run_edge_prefix(X_t, k*(t), beta*(t));   // Eqs. (4)-(5)",
+      "RB.enqueue_async(compress_fp8(z_edge, beta*(t)));",
+      "y_hat(t) <- await_cloud_suffix(RB, timeout=tau_max);",
+      "Update integrator e_{t+1} <- e_t + (tau_e2e(t) - tau_target);",
+      "end for",
+    ],
+    "text": "Initialize ring buffer RB <- alloc_pinned_zero_copy(capacity=1024);
+for each control slot t = 1, 2, ... do
+Sample telemetry X_t, SNR/rate R_t, die temp T_t, backlog q_t;
+delta_H <- H_t - H_{t-1};
+if ||delta_H||_0 > eta_trig then
+(U_t, Sigma_t, V_t) <- rand_svd_power_iter(delta_H, rank=r, iter=2);
+Update Kronecker factor cache W_K^(t), W_L^(t);
+else
+Reuse cached factors (U_{t-1}, Sigma_{t-1}, V_{t-1});
+end if
+Compute barycentric weights mu_s(rho_t) over polytope vertices;
+K_t <- sum_{s=1}^S mu_s(rho_t) * (Y_s @ inv(P_s));
+u_t <- clip(K_t @ [q_t; e_t], u_min, u_max);
+(k*(t), beta*(t)) <- quantize_split_policy(k_{t-1}, beta_{t-1}, u_t);
+if edge_compute_est(k*(t), T_t) > 0.85 * tau_max then
+Trigger fallbackINT4_bypass(k*(t) <- max(0, k*(t) - 1));
+end if
+z_edge <- run_edge_prefix(X_t, k*(t), beta*(t));   // Eqs. (4)-(5)
+RB.enqueue_async(compress_fp8(z_edge, beta*(t)));
+y_hat(t) <- await_cloud_suffix(RB, timeout=tau_max);
+Update integrator e_{t+1} <- e_t + (tau_e2e(t) - tau_target);
+end for",
+    "type": "list",
+  },
+  {
+    "confidence": "high",
+    "text": "Listing 1: Declarative Scheduler Daemon Configuration (JSON)",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "{ "controller": "ast_hgat_hinf_lpv_v2.4", "slot_us": 250, "lmi_gamma_target": 0.84, "svd_rank": 12, "split_candidates": [0, 2, 4, 6, 8, 12], "quantization": { "edge_default": "INT8_SYMMETRIC", "emergency_fallback": "INT4_ASYM_GROUP32", "max_drop_ratio_trigger": 0.25 }, "telemetry_endpoint": "https://example.org/telemetry/ingest?node=edge-042&fmt=proto" }",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "Structural and stability diagnostics for AST-HGAT-H∞. (a) Exponential singular-value decay justifies rank r=12 truncation. (b) Accuracy–latency trade-off across candidate ranks. (c) Convex LMI feasibility boundary (shaded feasible domain). (d) Die-temperature clamping under sustained 60 W Jetson load.",
+    "type": "figure",
+  },
+  {
+    "confidence": "high",
+    "text": "EXPERIMENTAL EVALUATION & BENCHMARKS",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "We evaluate our prototype against six strong baselines across three cyber-physical benchmark suites: (i) GridSync-128 (50 Hz/120 Hz phasor measurement unit anomaly localization across 128 substations), (ii) V2X-Platoon (cooperative trajectory prediction with up to 64 connected vehicles per RSU), and (iii) FabBot-Edge (synchronized robotic welding arm fault detection under 2.4/5 GHz industrial interference). All results report mean ± standard deviation over 5 independent random seeds (42, 101, 2026, 777, 9001). Paired two-sided Wilcoxon signed-rank tests confirm statistical significance (p < 0.001) for all latency improvements claimed in TABLE II.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "Double-column transient stress-test trace across 500 ms during an injected 35% RF erasure burst (shaded band, t ∈ [800, 1100]). AST-HGAT-H∞ smoothly shifts cut index k*(t) deeper toward the edge while modulating bit-width β_i(t), preventing queue divergence.",
+    "type": "figure",
+  },
+  {
+    "confidence": "high",
+    "level": 2,
+    "text": "Wide Multi-Column Performance Comparison",
+    "type": "subheading",
+  },
+  {
+    "confidence": "low",
+    "rows": [
+      [
+        "Method / Architecture",
+        "Task Accuracy Metrics",
+        "",
+        "Latency & Reliability (FabBot-Edge)",
+        "",
+        "",
+        "Resource Efficiency",
+        "",
+      ],
+      [
+        "",
+        "GridSync-128 F₁",
+        "V2X-Platoon ADE (m)",
+        "p50 (ms)",
+        "p99 (ms)",
+        "Miss Rate (%)",
+        "Energy / Inf. (mJ)",
+        "Peak VRAM (MB)",
+      ],
+      [
+        "Cloud-Only HGNN [14]",
+        "0.968 ± 0.003",
+        "0.31 ± 0.01",
+        "14.82",
+        "48.91",
+        "99.42",
+        "12.1",
+        "4,120",
+      ],
+      [
+        "Edge-Only ST-GCN",
+        "0.884 ± 0.011",
+        "0.68 ± 0.04",
+        "2.15",
+        "6.44",
+        "31.80",
+        "64.7",
+        "980",
+      ],
+      [
+        "Neurosurgeon-Split [11]",
+        "0.931 ± 0.007",
+        "0.49 ± 0.02",
+        "1.94",
+        "9.12",
+        "18.65",
+        "38.2",
+        "1,410",
+      ],
+      [
+        "PPO-Offload RL [13]",
+        "0.946 ± 0.009",
+        "0.44 ± 0.03",
+        "1.12",
+        "4.88",
+        "7.34",
+        "29.5",
+        "1,840",
+      ],
+      [
+        "Lyapunov-Drift [15]",
+        "0.951 ± 0.005",
+        "0.41 ± 0.02",
+        "0.96",
+        "2.63",
+        "3.19",
+        "27.1",
+        "1,790",
+      ],
+      [
+        "AST-HGAT-H∞ (Ours, r=12)",
+        "0.962 ± 0.002",
+        "0.33 ± 0.01",
+        "0.51",
+        "0.78",
+        "0.09",
+        "18.4",
+        "1,120",
+      ],
+      [
+        "Δ vs. Best Baseline (%)",
+        "+1.16%",
+        "−19.5%",
+        "−46.9%",
+        "−70.3%",
+        "−97.2%",
+        "−32.1%",
+        "−37.4%",
+      ],
+    ],
+    "text": "Comprehensive Latency, Tail Reliability, Accuracy, and Energy Comparison Across Benchmarks (Merged Multi-Header Wide Table)",
+    "type": "table",
+  },
+  {
+    "confidence": "high",
+    "text": "Note: Bold row denotes best edge-capable result. Cloud-Only achieves highest raw F₁ but fails sub-millisecond deadlines 99.42% of the time under real 10–20 ms WAN jitter. ADE = Average Displacement Error (lower is better).",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "level": 2,
+    "text": "Ablation Study and Sensitivity Under Adversarial Bursts",
+    "type": "subheading",
+  },
+  {
+    "confidence": "high",
+    "text": "To isolate each component's contribution, Table III documents step-by-step ablation impacts when injecting a compound stress scenario (35% Gilbert-Elliott burst packet loss combined with 18% background CPU interference). Removing the H∞ Schur-complement scheduler and reverting to an exponential moving-average (EMA) heuristic inflates p99 latency from 0.78 ms to 3.41 ms—a 4.37× regression—demonstrating that open-loop bandwidth tracking cannot react fast enough during transient fades!",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "rows": [
+      [
+        "Ablated Variant",
+        "p99 (ms)",
+        "Miss Rate",
+        "Observed Failure Mechanism / Root Cause Analysis",
+      ],
+      [
+        "Full AST-HGAT-H∞",
+        "0.78",
+        "0.09%",
+        "Graceful split migration k*: 4 → 2 with INT4 fallback; zero buffer overflows across all 5 seeds.",
+      ],
+      [
+        "w/o Kronecker Low-Rank (r = full)",
+        "2.94",
+        "14.2%",
+        "Dense hypergraph rebuild consumes 1.8 ms on Cortex-A78AE, starving the RF serialization thread.",
+      ],
+      [
+        "w/o H∞ Control (EMA Heuristic)",
+        "3.41",
+        "19.7%",
+        "Phase lag causes oscillatory split thrashing (k* ∈ {0, 8}) every 3 slots under burst fading.",
+      ],
+      [
+        "w/o Zero-Copy Ring Buffer (TCP)",
+        "1.62",
+        "4.8%",
+        "Kernel-to-user copies and Nagle-delay micro-stalls add ~840 μs tail jitter on Wi-Fi 6 uplinks.",
+      ],
+      [
+        "w/o Thermal Model Eq. (3)",
+        "1.29",
+        "2.3%",
+        "Controller over-allocates edge layers past T_th = 78 °C, triggering abrupt DVFS throttling.",
+      ],
+    ],
+    "text": "Component Ablation and Qualitative Failure-Mode Analysis",
+    "type": "table",
+  },
+  {
+    "confidence": "high",
+    "text": "Additionally, fig. 2(b) and Fig. 4 illustrate that our quantization fallback maintains F₁ within 0.008 of FP32 parity even during sustained 4-bit activation clamping. From a computational efficiency standpoint, Eq. (4) shrinks floating-point operations by 71.4% relative to full attention while retaining 98.9% of the top-12 spectral energy captured by exact eigendecomposition.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "Normalized fault-classification confusion matrix on GridSync-128 under combined 35% RF erasure and sensor drift. Inset compares macro-averaged ROC curves against Edge-Only ST-GCN (AUC = 0.994 vs. 0.961).",
+    "type": "figure",
+  },
+  {
+    "confidence": "high",
+    "text": "DISCUSSION, LIMITATIONS, AND THREATS TO VALIDITY",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "While empirical results strongly favor closed-loop co-design, several practical constraints merit candid assessment prior to safety-critical field certification:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "items": [
+      "Offline LMI Convexity Assumptions: Solving (7) offline across S = 2⁴ = 16 polytopic corners scales exponentially with the number of scheduling parameters ρ_t. Incorporating additional variables—e.g., battery state-of-charge, multi-tenant GPU contention, and ambient humidity—requires sum-of-squares (SOS) relaxation or sparse chordal decomposition [17].",
+      "Non-Stationary Hyperedge Cardinality: When |e| exceeds 32 (such as dense stadium crowds or massive UAV swarms), the diagonal degree inverse D_{e,t}⁻¹ flattens gradient norms. Adaptive temperature scaling mitigates this effect partially, though extreme outlier clusters can degrade attention sparsity.",
+      "Hardware Portability Caveats: The FPGA numbers in Table I rely on hand-tuned Vivado HLS pragmas (II = 1 pipelining, 240 MHz clock closure); reproducing equivalent throughput on commodity ASICs without dedicated sparse matrix engines remains non-trivial.",
+    ],
+    "text": "Offline LMI Convexity Assumptions: Solving (7) offline across S = 2⁴ = 16 polytopic corners scales exponentially with the number of scheduling parameters ρ_t. Incorporating additional variables—e.g., battery state-of-charge, multi-tenant GPU contention, and ambient humidity—requires sum-of-squares (SOS) relaxation or sparse chordal decomposition [17].
+Non-Stationary Hyperedge Cardinality: When |e| exceeds 32 (such as dense stadium crowds or massive UAV swarms), the diagonal degree inverse D_{e,t}⁻¹ flattens gradient norms. Adaptive temperature scaling mitigates this effect partially, though extreme outlier clusters can degrade attention sparsity.
+Hardware Portability Caveats: The FPGA numbers in Table I rely on hand-tuned Vivado HLS pragmas (II = 1 pipelining, 240 MHz clock closure); reproducing equivalent throughput on commodity ASICs without dedicated sparse matrix engines remains non-trivial.",
+    "type": "list",
+  },
+  {
+    "confidence": "high",
+    "items": [
+      "Compiler sensitivity: Switching from GCC 13.2 (-O3 -march=armv8.2-a) to Clang 18 shifted loop-vectorization latencies by ±6.4% on Cortex-A78AE.",
+      "Clock drift: Unsynchronized NTP offsets greater than 80 μs corrupt measured one-way RF latencies unless IEEE 1588v2 PTP hardware timestamping is active [18].",
+    ],
+    "text": "Compiler sensitivity: Switching from GCC 13.2 (-O3 -march=armv8.2-a) to Clang 18 shifted loop-vectorization latencies by ±6.4% on Cortex-A78AE.
+Clock drift: Unsynchronized NTP offsets greater than 80 μs corrupt measured one-way RF latencies unless IEEE 1588v2 PTP hardware timestamping is active [18].",
+    "type": "list",
+  },
+  {
+    "confidence": "high",
+    "text": "Practical Deployment Note: Operators integrating AST-HGAT-H∞ into legacy brownfield factories should disable power-saving C-states (C3/C6) on host CPUs and isolate network softIRQs to dedicated cores; otherwise OS wake-up jitter dominates the theoretical H∞ bound derived in Theorem 1.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "CONCLUSION",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "We introduced AST-HGAT-H∞, a tightly coupled framework uniting rank-r adaptive hypergraph attention with discrete-time switched LPV H∞ offloading control. By eliminating dense Laplacian recomputations via incremental Kronecker-factored SVD updates and enforcing formal Schur-complement L₂-gain bounds against wireless and thermal disturbances, our prototype sustains 0.78 ms p99 inference latency with a 0.09% deadline-miss rate across 128 heterogeneous nodes—reducing worst-case tail violations by 97.2% compared to strong Lyapunov and RL baselines. Future research will investigate decentralized consensus LMIs for serverless peer-to-peer edge meshes without a central cloud coordinator, as well as formal neural-barrier verification for safety-critical actuation loops.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "ACKNOWLEDGMENT",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "The authors thank the anonymous reviewers and Associate Editor for insightful suggestions that tightened the proof of Theorem 1 and expanded the thermal ablation matrix. Special thanks go to the open-source hardware testbed maintainers for PTP timestamping calibration scripts.",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "APPENDIX A: PROOF OF THEOREM 1",
+    "type": "heading",
+  },
+  {
+    "confidence": "high",
+    "text": "Define the candidate parameter-dependent quadratic Lyapunov function V(ξ_t, ρ_t) = ξ_tᵀ P(ρ_t)⁻¹ ξ_t, where P(ρ_t) = Σ_{s=1}^S μ_s(ρ_t) P_s and Σ_{s=1}^S μ_s(ρ_t) = 1, μ_s(ρ_t) ≥ 0. Consider the discrete-time dissipation inequality with performance index γ > 0:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "J_{t} \\triangleq V(\\xi_{t+1},\\rho_{t+1}) - V(\\xi_{t},\\rho_{t}) + \\|z_{t}\\|_{2}^{2} - \\gamma^{2}\\|w_{t}\\|_{2}^{2} < 0",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "Substituting the closed-loop state-space dynamics from (6) with K_t = Y(ρ_t)P(ρ_t)⁻¹ and defining augmented vector ζ_t = [ξ_tᵀ, w_tᵀ]ᵀ yields J_t = ζ_tᵀ Ξ_t ζ_t, where:",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "low",
+    "text": "\\boldsymbol{\\Xi}_{t} = \\begin{bmatrix} \\mathbf{A}_{cl}^{\\top}\\mathbf{P}_{t+1}^{-1}\\mathbf{A}_{cl} - \\mathbf{P}_{t}^{-1} + \\mathbf{C}_{cl}^{\\top}\\mathbf{C}_{cl} & \\mathbf{A}_{cl}^{\\top}\\mathbf{P}_{t+1}^{-1}\\mathbf{B}_{w} + \\mathbf{C}_{cl}^{\\top}\\mathbf{D}_{zw} \\\\ \\star & \\mathbf{B}_{w}^{\\top}\\mathbf{P}_{t+1}^{-1}\\mathbf{B}_{w} + \\mathbf{D}_{zw}^{\\top}\\mathbf{D}_{zw} - \\gamma^{2}\\mathbf{I} \\end{bmatrix}",
+    "type": "equation",
+  },
+  {
+    "confidence": "high",
+    "text": "Applying a congruence transformation with diag(P_t, I) followed by the Schur complement lemma—and leveraging convexity of the barycentric hull over vertices (s, s') ∈ {1,…,S}²—shows that feasibility of (7) implies Ξ_t ≺ 0 for all admissible trajectories. Summing (A.1) from t=0 to T−1 under zero initial conditions (ξ₀ = 0) yields Σ_{t=0}^{T−1} ‖z_t‖₂² < γ² Σ_{t=0}^{T−1} ‖w_t‖₂² since V(ξ_T, ρ_T) ≥ 0. Taking T → ∞ completes the proof. ■",
+    "type": "paragraph",
+  },
+  {
+    "confidence": "high",
+    "text": "## REFERENCES",
+    "type": "ignore",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "L. Zhao, M. K. Patel, S. R. Gupta",
+      "doi": "10.1109/TPDS.2025.0000101",
+      "title": "Scalable graph representation learning under non-stationary edge-cloud topologies",
+      "url": "",
+      "venue": "IEEE Trans. Parallel Distrib. Syst.",
+      "year": "2025",
+    },
+    "text": "L. Zhao, M. K. Patel, and S. R. Gupta, "Scalable graph representation learning under non-stationary edge-cloud topologies," IEEE Trans. Parallel Distrib. Syst., vol. 36, no. 4, pp. 712–728, Apr. 2025, doi: 10.1109/TPDS.2025.0000101. (synthetic DOI)",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "J. Smith-Jones, A. B. Nair, C. D. O'Connor, E. F. Morales, G. H. Tanaka, I. J. Lindqvist, et al.",
+      "doi": "",
+      "title": "Sub-millisecond wireless inference for tactile industrial cyber-physical loops",
+      "url": "",
+      "venue": "IEEE Internet Things J.",
+      "year": "2025",
+    },
+    "text": "J. Smith-Jones, A. B. Nair, C. D. O'Connor, E. F. Morales, G. H. Tanaka, I. J. Lindqvist, et al., "Sub-millisecond wireless inference for tactile industrial cyber-physical loops," IEEE Internet Things J., vol. 12, no. 9, pp. 11402–11419, May 2025.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "K. Wójcik, E. Rossi-Bianchi",
+      "doi": "",
+      "title": "Low-rank hyperedge pruning for embedded ARM SoCs",
+      "url": "",
+      "venue": "Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR) Workshops, Nashville, TN, USA",
+      "year": "2025",
+    },
+    "text": "K. Wójcik and E. Rossi-Bianchi, "Low-rank hyperedge pruning for embedded ARM SoCs," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR) Workshops, Nashville, TN, USA, Jun. 2025, pp. 3421–3430.",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "ref": {
+      "authors": "—",
+      "doi": "10.1109/TII.2026.0000404",
+      "title": "Thermal-aware split-layer migration in heterogeneous industrial edge racks",
+      "url": "",
+      "venue": "IEEE Trans. Ind. Informat., early access",
+      "year": "2026",
+    },
+    "text": "—, "Thermal-aware split-layer migration in heterogeneous industrial edge racks," IEEE Trans. Ind. Informat., early access, Oct. 2026, doi: 10.1109/TII.2026.0000404.",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "ref": {
+      "authors": "D. P. Bertsekas",
+      "doi": "",
+      "title": "Dynamic Programming and Optimal Control",
+      "url": "",
+      "venue": "4th ed., vol. 1. Belmont, MA, USA: Athena Scientific",
+      "year": "2017",
+    },
+    "text": "D. P. Bertsekas, Dynamic Programming and Optimal Control, 4th ed., vol. 1. Belmont, MA, USA: Athena Scientific, 2017.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "R. K. Verma, T. Al-Mansoori",
+      "doi": "",
+      "title": "Closed-loop latency bounds in 5G URLLC systems",
+      "url": "",
+      "venue": "Handbook of Next-Generation Wireless Automation, M. Chen and L. Dubois, Eds. Cham, Switzerland: Springer",
+      "year": "2024",
+    },
+    "text": "R. K. Verma and T. Al-Mansoori, "Closed-loop latency bounds in 5G URLLC systems," in Handbook of Next-Generation Wireless Automation, M. Chen and L. Dubois, Eds. Cham, Switzerland: Springer, 2024, ch. 11, pp. 295–334.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "S. Müller-Kowalski, Jr.",
+      "doi": "",
+      "title": "Deterministic Kronecker factorization for streaming hypergraph neural operators",
+      "url": "",
+      "venue": "arXiv:2603.09999 [cs.LG]",
+      "year": "2026",
+    },
+    "text": "S. Müller-Kowalski, Jr., "Deterministic Kronecker factorization for streaming hypergraph neural operators," 2026, arXiv:2603.09999 [cs.LG]. (synthetic preprint)",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "ref": {
+      "authors": "",
+      "doi": "",
+      "title": "IEEE Standard for Information Technology—Telecommunications and Information Exchange Between Systems Local and Metropolitan Area Networks—Part 11: Wireless LAN MAC and PHY Specifications—Amendment 1: Enhancements for High-Efficiency WLAN",
+      "url": "",
+      "venue": "IEEE Std 802.11ax-2021",
+      "year": "2021",
+    },
+    "text": "IEEE Standard for Information Technology—Telecommunications and Information Exchange Between Systems Local and Metropolitan Area Networks—Part 11: Wireless LAN MAC and PHY Specifications—Amendment 1: Enhancements for High-Efficiency WLAN, IEEE Std 802.11ax-2021, May 2021.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "T. N. Kipf, M. Welling",
+      "doi": "",
+      "title": "Semi-supervised classification with graph convolutional networks",
+      "url": "",
+      "venue": "Proc. Int. Conf. Learn. Represent. (ICLR), Toulon, France",
+      "year": "2017",
+    },
+    "text": "T. N. Kipf and M. Welling, "Semi-supervised classification with graph convolutional networks," in Proc. Int. Conf. Learn. Represent. (ICLR), Toulon, France, Apr. 2017, pp. 1–14.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "A. Vaswani et al.",
+      "doi": "",
+      "title": "Attention is all you need",
+      "url": "",
+      "venue": "Adv. Neural Inf. Process. Syst. (NeurIPS)",
+      "year": "2017",
+    },
+    "text": "A. Vaswani et al., "Attention is all you need," in Adv. Neural Inf. Process. Syst. (NeurIPS), vol. 30, Long Beach, CA, USA, Dec. 2017, pp. 5998–6008.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "Y. Kang et al.",
+      "doi": "",
+      "title": "Neurosurgeon: Collaborative intelligence between the cloud and mobile edge",
+      "url": "",
+      "venue": "Proc. 22nd Int. Conf. Archit. Support Program. Lang. Oper. Syst. (ASPLOS), Xi'an, China",
+      "year": "2017",
+    },
+    "text": "Y. Kang et al., "Neurosurgeon: Collaborative intelligence between the cloud and mobile edge," in Proc. 22nd Int. Conf. Archit. Support Program. Lang. Oper. Syst. (ASPLOS), Xi'an, China, Apr. 2017, pp. 615–629.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "H. Lin, Q. Zhou, F. K. Wong",
+      "doi": "",
+      "title": "Hardware-software co-design of quantized FPGA accelerators for attention networks",
+      "url": "",
+      "venue": "ACM Trans. Reconfigurable Technol. Syst.",
+      "year": "2025",
+    },
+    "text": "H. Lin, Q. Zhou, and F. K. Wong, "Hardware-software co-design of quantized FPGA accelerators for attention networks," ACM Trans. Reconfigurable Technol. Syst., vol. 18, no. 2, Art. no. 104218, Jun. 2025.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "S. Priyadarshini",
+      "doi": "",
+      "title": "Risk-sensitive reinforcement learning for dynamic DNN partitioning",
+      "url": "",
+      "venue": "Ph.D. dissertation, Dept. Comput. Sci. Eng., Synthetic Inst. Technol., Chennai, India",
+      "year": "2024",
+    },
+    "text": "S. Priyadarshini, "Risk-sensitive reinforcement learning for dynamic DNN partitioning," Ph.D. dissertation, Dept. Comput. Sci. Eng., Synthetic Inst. Technol., Chennai, India, 2024.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "Y. Feng, H. You, Z. Zhang, R. Ji, Y. Gao",
+      "doi": "",
+      "title": "Hypergraph neural networks",
+      "url": "",
+      "venue": "Proc. AAAI Conf. Artif. Intell.",
+      "year": "2019",
+    },
+    "text": "Y. Feng, H. You, Z. Zhang, R. Ji, and Y. Gao, "Hypergraph neural networks," in Proc. AAAI Conf. Artif. Intell., vol. 33, Honolulu, HI, USA, Jan. 2019, pp. 3558–3565.",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "ref": {
+      "authors": "M. J. Neely",
+      "doi": "",
+      "title": "Stochastic Network Optimization with Application to Communication and Queueing Systems",
+      "url": "",
+      "venue": "San Rafael, CA, USA: Morgan & Claypool",
+      "year": "2010",
+    },
+    "text": "M. J. Neely, Stochastic Network Optimization with Application to Communication and Queueing Systems. San Rafael, CA, USA: Morgan & Claypool, 2010.",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "ref": {
+      "authors": "K. Zhou, J. C. Doyle, K. Glover",
+      "doi": "",
+      "title": "Robust and Optimal Control",
+      "url": "",
+      "venue": "Upper Saddle River, NJ, USA: Prentice-Hall",
+      "year": "1996",
+    },
+    "text": "K. Zhou, J. C. Doyle, and K. Glover, Robust and Optimal Control. Upper Saddle River, NJ, USA: Prentice-Hall, 1996.",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "M.-L. Chen, III, R. O. Vance",
+      "doi": "",
+      "title": "Apparatus and method for real-time polytopic LMI-scheduled edge-cloud partitioning",
+      "url": "",
+      "venue": "U.S. Patent 12,345,678 B2, Aug. 19",
+      "year": "2025",
+    },
+    "text": "M.-L. Chen, III, and R. O. Vance, "Apparatus and method for real-time polytopic LMI-scheduled edge-cloud partitioning," U.S. Patent 12,345,678 B2, Aug. 19, 2025. (synthetic patent)",
+    "type": "reference",
+  },
+  {
+    "confidence": "high",
+    "ref": {
+      "authors": "Open Edge Control Working Group",
+      "doi": "",
+      "title": "AST-HGAT-Hinf v2.4 Reference Testbed & Telemetry Schema",
+      "url": "https://example.org/open-edge-control/ast-hgat-hinf-v2-reference-repository?version=2.4.1&license=apache-2.0",
+      "venue": "GitHub. Accessed: Dec. 18",
+      "year": "2026",
+    },
+    "text": "Open Edge Control Working Group. "AST-HGAT-Hinf v2.4 Reference Testbed & Telemetry Schema." GitHub. Accessed: Dec. 18, 2026. [Online]. Available: https://example.org/open-edge-control/ast-hgat-hinf-v2-reference-repository?version=2.4.1&license=apache-2.0",
+    "type": "reference",
+  },
+  {
+    "confidence": "low",
+    "text": "AUTHOR BIOGRAPHIES",
+    "type": "ignore",
+  },
+  {
+    "confidence": "low",
+    "text": "Elena Rossi-Bianchi (Senior Member, IEEE) received the M.Sc. and Ph.D. degrees in electrical engineering from Politecnico di Torino (Synthetic Campus), Turin, Italy, in 2015 and 2019, respectively. She leads the Resilient Control & Edge Learning Group, focusing on discrete-time robust control, hypergraph architectures, and hard real-time embedded systems.",
+    "type": "ignore",
+  },
+  {
+    "confidence": "low",
+    "text": "Krzysztof Wójcik (Student Member, IEEE) is pursuing the Ph.D. degree in computer engineering at Politecnico di Torino (Synthetic Campus). His research explores low-rank matrix updates, FPGA HLS acceleration, and quantization stability in cyber-physical inference loops.",
+    "type": "ignore",
+  },
+  {
+    "confidence": "low",
+    "text": "Mei-Ling Chen, III (Fellow, IEEE) is a Professor of Electrical and Computer Engineering at Pacific Bay University, San Jose, CA, USA. She has authored more than 140 journal articles on networked control systems, IEEE 1588v2 synchronization, and industrial wireless resilience.",
+    "type": "ignore",
+  },
+]
+`;

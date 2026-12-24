@@ -123,6 +123,67 @@ describe('docxXmlToText', () => {
     expect(docxXmlToText(xml).text).toBe('R&D <5> — "ok"');
   });
 
+  const omath = '<m:oMath><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>2</m:t></m:r></m:sub></m:sSub></m:oMath>';
+  const cell = (inner: string, pr = '') => `<w:tc>${pr ? `<w:tcPr>${pr}</w:tcPr>` : ''}${inner}</w:tc>`;
+  const tr = (...cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`;
+  const run = (t: string) => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`;
+
+  it('keeps an equation inside a sentence, as plain text', () => {
+    const { text, notes } = docxXmlToText(doc(`<w:p>${run('The value ')}${omath}${run(' is small.')}</w:p>`));
+    expect(text).toBe('The value x₂ is small.');
+    expect(notes[0]).toMatch(/1 equation inside sentences.*x₂/);
+  });
+
+  it('turns an equation on its own line into an equation block, with or without a layout table', () => {
+    const { text } = docxXmlToText(doc(
+      para('Before.')
+      + `<w:tbl>${tr(cell(`<w:p>${omath}</w:p>`), cell(para('(1)')))}</w:tbl>`
+      + `<w:p><w:r><w:tab/></w:r>${omath}<w:r><w:tab/><w:t>(A.2)</w:t></w:r></w:p>`
+      + `<w:p>${run('so that')}<m:oMathPara>${omath}</m:oMathPara>${run('holds.')}</w:p>`,
+    ));
+    expect(text).toBe('Before.\n\n$$ x_{2} $$ (1)\n\n$$ x_{2} $$ (A.2)\n\nso that\n\n$$ x_{2} $$\n\nholds.');
+    const eqs = parseDraft(text).filter(b => b.type === 'equation');
+    expect(eqs.map(b => b.latex)).toEqual(['x_{2}', 'x_{2}', 'x_{2}']);
+  });
+
+  it('keeps the columns of merged cells and moves a full-width note below the table', () => {
+    const { text } = docxXmlToText(doc(
+      para('Table I. Results')
+      + `<w:tbl>${tr(cell(para('Method'), '<w:vMerge w:val="restart"/>'), cell(para('Latency'), '<w:gridSpan w:val="2"/>'))}`
+      + tr(cell('<w:p/>', '<w:vMerge/>'), cell(para('p50')), cell(para('|p99|')))
+      + tr(cell(para('Ours')), cell(para('1')), cell(para('2')))
+      + `${tr(cell(para('Note: lower is better.'), '<w:gridSpan w:val="3"/>'))}</w:tbl>`,
+    ));
+    const blocks = parseDraft(text);
+    expect(blocks.find(b => b.type === 'table')).toMatchObject({
+      confidence: 'high', rows: [['Method', 'Latency', ''], ['', 'p50', '|p99|'], ['Ours', '1', '2']],
+    });
+    expect(blocks[blocks.length - 1]).toMatchObject({ type: 'paragraph', text: 'Note: lower is better.' });
+  });
+
+  it('unwraps one-column boxes and picture columns, counting each image once', () => {
+    const picture = '<w:p><w:r><w:drawing></w:drawing></w:r></w:p>';
+    const { text, notes } = docxXmlToText(doc(
+      `<w:tbl>${tr(cell(picture), cell(para('First bio.')))}${tr(cell(picture), cell(para('Second bio.')))}</w:tbl>`,
+    ));
+    expect(text).toBe('First bio.\n\nSecond bio.');
+    expect(notes).toEqual([expect.stringContaining('2 images skipped')]);
+  });
+
+  it('reads lists whose numbering comes from the paragraph style', () => {
+    const styles = '<w:styles><w:style w:type="paragraph" w:styleId="ListNumber"><w:pPr><w:numPr><w:numId w:val="5"/></w:numPr></w:pPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="MyList"><w:basedOn w:val="ListNumber"/></w:style></w:styles>';
+    const numbering = '<w:numbering><w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+      + '<w:num w:numId="5"><w:abstractNumId w:val="7"/></w:num></w:numbering>';
+    const xml = doc(para('one', 'ListNumber') + para('two', 'MyList') + para('• typed') + para('• by hand') + para('¹ Dept. of X', 'ListBullet'));
+    expect(docxXmlToText(xml, numbering, styles).text).toBe('1. one\n2. two\n\n• typed\n• by hand\n\n¹ Dept. of X');
+  });
+
+  it('mentions footnotes', () => {
+    const { notes } = docxXmlToText(doc(`<w:p>${run('Text')}<w:r><w:footnoteReference w:id="1"/></w:r></w:p>`));
+    expect(notes).toEqual([expect.stringContaining('1 footnote left out')]);
+  });
+
   it('reports equations and images it cannot carry over', () => {
     const xml = doc(
       para('Text') +

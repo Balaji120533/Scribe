@@ -27,11 +27,14 @@ export const RE = {
   arabicHeading: /^\s*\d{1,2}\.?\s+[A-Z]/,
 
   bullet: /^\s*[-•*▪◦‣–]\s+/,
-  numbered: /^\s*(?:\d{1,3}[.)]|\(\d{1,3}\)|[a-z][.)])\s+/,
+  /** "1.", "2)", "(3)", "a)" — and "4:", as algorithm steps are numbered */
+  numbered: /^\s*(?:\d{1,3}[.):]|\(\d{1,3}\)|[a-z][.)])\s+/,
 
   pageNumber: /^\s*\d{1,4}\s*$/,
-  /** Leading heading numbering: "IV.", "2.", "2.1", "2.1.3.", "B." */
-  headingNumber: /^\s*(?:[IVXLC]+\.|\d+(?:\.\d+)*\.?|[A-H]\.)\s+/,
+  /** Leading heading numbering: "IV.", "iv.", "2.", "2.1", "2.1.3.", "B.", "1)", "a)" */
+  headingNumber: /^\s*(?:[IVXLC]+\.|[ivxlc]+\.|\d+(?:\.\d+)*[.)]?|[A-H]\.|[a-h]\))\s+/,
+  /** "a) Thermal Model", "2) Queueing Dynamics" — IEEE's run-in heading labels */
+  sub3paren: /^\s*(?:[a-h]|\d{1,2})\)\s+[A-Z]/,
   /** A reference entry label at the start of a line: "[12]" or "12. " */
   referenceLabel: /^\s*(?:\[\d{1,3}\]|\d{1,3}\.\s)/,
 };
@@ -70,6 +73,8 @@ const SMALL_WORDS = new Set([
 export function isTitleCaseHeading(line: string): boolean {
   const t = line.trim();
   if (!t || t.length > 80 || /[.,;:!?]$/.test(t)) return false;
+  // "Algorithm 1: …", "Theorem 2 (…)" label a block; they do not open a section.
+  if (/^(?:algorithm|listing|theorem|lemma|definition|proposition|corollary|remark|example|assumption|proof)\b\s*(?:\d|[.:(])/i.test(t)) return false;
   const words = t.split(/\s+/);
   if (words.length > 8) return false;
   if (!/^[A-ZÀ-Þ\d]/.test(words[0])) return false;
@@ -95,14 +100,15 @@ export function isRowLine(line: string | undefined): boolean {
 
 /**
  * "TABLE I" / "Table 2: Results" is a caption; "Table 2 shows …" is prose.
- * A caption has a separator, nothing after the number, or is upper-case "TABLE".
+ * A caption has a separator, nothing after the number, or is upper-case "TABLE"
+ * not followed by a lower-case word ("TABLE 1 summarizes …" is a sentence).
  */
 export function isTableCaption(input: string): boolean {
   const line = plain(input);
   const m = RE.tableCaption.exec(line);
   if (!m) return false;
   const rest = line.slice(m[0].length);
-  return m[2] !== '' || rest.trim() === '' || /^\s*TABLE\b/.test(line);
+  return m[2] !== '' || rest.trim() === '' || (/^\s*TABLE\b/.test(line) && !/^[a-z]/.test(rest));
 }
 
 /** Lines that always stand alone as their own segment (headings). */

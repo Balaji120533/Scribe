@@ -428,3 +428,71 @@ describe('parseDraft — small cases for the stress-test fixes', () => {
     expect(refs).toHaveLength(2);
   });
 });
+
+describe('parseDraft — fixture (g) messy Word draft', () => {
+  const blocks = parseDraft(load('g-word-messy-draft.txt'));
+  const low = (t: ImportBlockType) => ofType(blocks, t).filter(b => b.confidence === 'low');
+
+  it('sets the reviewer note aside and finds the real title', () => {
+    expect(blocks[0]).toMatchObject({ type: 'ignore', confidence: 'low' });
+    expect(ofType(blocks, 'title').map(b => b.text)).toEqual([
+      'Adaptive Spatio-Temporal Hypergraph Attention for Sub-Millisecond Edge-Cloud Inference: A Closed-Loop ℋ∞ Stability Approach',
+    ]);
+  });
+
+  it('reads 6 authors and 4 affiliations, and shows the funding footnote separately', () => {
+    const { authors, affiliations } = ofType(blocks, 'authors')[0].authorData!;
+    expect(authors.map(a => [a.name, a.affiliationKeys[0]])).toEqual([
+      ['Elena Rossi-Bianchi', '1'], ['Krzysztof Wójcik', '1'], ['Subramanian Priyadarshini', '3'],
+      ['Sébastien Müller-Kowalski, Jr.', '2'], ['Mei-Ling Chen, III', '4'], ['Tariq Al-Mansoori', '4'],
+    ]);
+    expect(authors.every(a => a.email)).toBe(true);
+    expect(affiliations).toHaveLength(4);
+    expect(blocks.find(b => b.raw.startsWith('*Authors E. Rossi'))).toMatchObject({ type: 'ignore', confidence: 'low' });
+  });
+
+  it('finds the sections and sub-headings without their numbering', () => {
+    expect(ofType(blocks, 'heading').map(b => b.text)).toEqual([
+      'NOMENCLATURE', 'INTRODUCTION', 'Related Work', 'SYSTEM MODEL & PROBLEM FORMULATION',
+      'adaptive hypergraph architecture & control', 'EXPERIMENTAL EVALUATION & BENCHMARKS',
+      'DISCUSSION, LIMITATIONS, AND THREATS TO VALIDITY', 'CONCLUSION', 'ACKNOWLEDGMENT', 'APPENDIX A: PROOF OF THEOREM 1',
+    ]);
+    expect(low('heading').map(b => b.text)).toEqual(['NOMENCLATURE']);
+    expect(ofType(blocks, 'subheading').map(b => [b.text, b.level])).toEqual([
+      ['Dynamic Hypergraph Representation', 2], ['Queueing and End-to-End Latency Dynamics', 3],
+      ['Piecewise Thermal Throttling Model', 3], ['Low-Rank Kronecker Hypergraph Attention', 2],
+      ['Switched LPV H∞ Offloading Controller', 2], ['Wide Multi-Column Performance Comparison', 2],
+      ['Ablation Study and Sensitivity Under Adversarial Bursts', 2],
+    ]);
+  });
+
+  it('has all 9 equations, and flags the long and the renumbered ones', () => {
+    expect(ofType(blocks, 'equation')).toHaveLength(9);
+    expect(low('equation').map(b => /\((A?\.?\d)\)$/.exec(b.raw)?.[1])).toEqual(['4', '7', 'A.1', 'A.2']);
+  });
+
+  it('has the lists, with algorithm steps as a numbered list', () => {
+    expect(ofType(blocks, 'list').map(b => [b.listStyle, b.items!.length])).toEqual([
+      ['numbered', 3], ['bullet', 5], ['numbered', 22], ['numbered', 3], ['bullet', 2],
+    ]);
+  });
+
+  it('has 4 tables with aligned columns, and no table from the sentence "TABLE 1 summarizes …"', () => {
+    const tables = ofType(blocks, 'table');
+    expect(tables.map(b => [b.rows!.length, b.rows![0].length])).toEqual([[11, 2], [5, 6], [9, 8], [6, 4]]);
+    expect(tables[2].rows![1][0]).toBe('');
+    expect(tables[2].rows![1][3]).toBe('p50 (ms)');
+    expect(blocks.find(b => b.raw.startsWith('TABLE 1 summarizes'))?.type).toBe('paragraph');
+  });
+
+  it('flags figures whose number will change', () => {
+    expect(ofType(blocks, 'figure').map(b => b.confidence)).toEqual(['high', 'low', 'low', 'high']);
+    expect(low('figure')[0].reason).toContain('Labelled Fig. 3');
+  });
+
+  it('flags the code listing and the references that need a look', () => {
+    expect(low('paragraph').map(b => b.text.slice(0, 14))).toEqual(['{ "controller"']);
+    expect(ofType(blocks, 'reference')).toHaveLength(18);
+    expect(low('reference').map(b => /^\[(\d+)\]/.exec(b.raw)?.[1])).toEqual(['4', '5', '8', '15', '16']);
+  });
+});

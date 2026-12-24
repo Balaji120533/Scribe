@@ -17,6 +17,9 @@ export interface ImportSummary {
   citationOffset: number;
 }
 
+/** A table with more columns than this is unreadable in one column, so it spans both. */
+const WIDE_COLUMNS = 6;
+
 const blankParagraph = (): ContentItem => ({ id: uid(), kind: 'paragraph', text: '' });
 
 /** True when the form has no user content yet (fresh paper). */
@@ -138,7 +141,7 @@ export function toForm(blocks: ImportBlock[], current: PaperForm, mode: ImportMo
         const rows = b.rows?.length ? b.rows.map(r => [...r]) : EMPTY_GRID();
         target().content.push({
           id: uid(), kind: 'table', caption: cite(b.caption ?? b.text),
-          rows, headerRow: rows.length >= 2, wide: false, center: true,
+          rows, headerRow: rows.length >= 2, wide: rows[0].length > WIDE_COLUMNS, center: true,
         });
         break;
       }
